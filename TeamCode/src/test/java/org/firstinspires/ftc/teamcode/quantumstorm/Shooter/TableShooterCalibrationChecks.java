@@ -1,8 +1,8 @@
-package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
+package org.firstinspires.ftc.teamcode.quantumstorm.Shooter;
 
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration.Solution;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration.Status;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration.Solution;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration.Status;
 
 /** Desktop checks using the real FTCLib interpolation implementation. */
 public final class TableShooterCalibrationChecks {

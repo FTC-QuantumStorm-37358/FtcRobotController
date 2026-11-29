@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.biobuzz;
 
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 
 /** The autonomous-only RPM offset applies to table and fallback targets, never to OFF. */
 public final class AutonomousShooterChecks {
