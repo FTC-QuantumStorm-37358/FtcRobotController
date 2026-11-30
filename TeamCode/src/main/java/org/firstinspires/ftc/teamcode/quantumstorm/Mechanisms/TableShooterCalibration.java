@@ -1,6 +1,9 @@
 package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
 
 import com.arcrobotics.ftclib.util.InterpLUT;
+import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterDashboard;
+import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterTableCurve;
+import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
 
 /**
@@ -14,15 +17,17 @@ public final class TableShooterCalibration {
     private static final double REAR_OFFSET_INCHES = DistanceShooterCalibration.BALL_EXIT_OFFSET_INCHES;
     private final InterpLUT rpmTable = new InterpLUT();
 
-    public TableShooterCalibration() {
+    private final boolean live;
+    public static TableShooterCalibration live(){return new TableShooterCalibration(true);}
+    public TableShooterCalibration() {this(false);}
+    private TableShooterCalibration(boolean live) {
+        this.live=live;
         rpmTable.add(24, 2900);
         rpmTable.add(30, 3000);
         rpmTable.add(40, 3100);
         rpmTable.add(47, 3120);
-        // Team One's starting shot is about 57.5 in from the rear shooter.
-        // These neighboring values command about 2,930 RPM at that pose,
-        // reducing the launch height without changing the motor's configured
-        // maximum speed.
+        // Team calibration lowered these neighbors from the original Stealth table.
+        // Latest TeleOp and autonomous use the separate live Dashboard curve.
         rpmTable.add(50, 2910);
         rpmTable.add(60, 2935);
         rpmTable.add(70, 3300);
@@ -65,17 +70,21 @@ public final class TableShooterCalibration {
         double shooterX = x - REAR_OFFSET_INCHES * Math.cos(heading);
         double shooterY = y - REAR_OFFSET_INCHES * Math.sin(heading);
         double distance = Math.hypot(quadrant.hiveX - shooterX, quadrant.hiveY - shooterY);
-        double lookupDistance = clampDistance(distance);
-        Status status = distance < MIN_LOOKUP_DISTANCE ? Status.CLAMPED_NEAR
-                : distance > MAX_LOOKUP_DISTANCE ? Status.CLAMPED_FAR : Status.READY;
+        ShooterTableCurve snapshot=live?ShooterDashboard.snapshot():null;
+        double min=live?ShooterTableCurve.MIN_DISTANCE:MIN_LOOKUP_DISTANCE;
+        double max=live?ShooterTableCurve.MAX_DISTANCE:MAX_LOOKUP_DISTANCE;
+        double lookupDistance = Math.max(min,Math.min(max,distance));
+        Status status = distance < min ? Status.CLAMPED_NEAR
+                : distance > max ? Status.CLAMPED_FAR : Status.READY;
         return new Solution(quadrant, shooterX, shooterY, distance, lookupDistance,
-                rpmForDistance(distance), status);
+                live?snapshot.atDistance(distance)*Constants.SHOOTER_BASE_RPM:rpmForDistance(distance), status);
     }
 
-    /** Match Stealth's endpoint clamping; FTCLib's LUT excludes its exact 24/80 endpoints. */
+    /** Legacy clamps avoid excluded endpoints; the live curve returns exact 30/80 endpoint ratios. */
     public double rpmForDistance(double distanceInches) {
         if (!Double.isFinite(distanceInches) || distanceInches < 0) return 0;
-        return rpmTable.get(clampDistance(distanceInches));
+        return live?ShooterDashboard.snapshot().atDistance(distanceInches)*Constants.SHOOTER_BASE_RPM
+                :rpmTable.get(clampDistance(distanceInches));
     }
 
     private static double clampDistance(double distance) {

@@ -17,10 +17,12 @@ import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.*;
 import org.firstinspires.ftc.teamcode.biobuzz.AutoStateMachine.Routine;
 import org.firstinspires.ftc.teamcode.biobuzz.ftc.SafeShutdown;
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
+import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterDashboard;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.MecanumDrive;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.FlowerIntake;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.Intake;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.Shooter;
+import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PollenInventory;
 
@@ -35,6 +37,7 @@ public final class AutoStateMachine implements AutoCloseable {
     private final MecanumDrive drive;
     private final PinpointOdometry odometry;
     private final Shooter shooter;
+    private final TableShooterCalibration shotGeometry=TableShooterCalibration.live();
     private final Intake intake;
     private final FlowerIntake flowerIntake;
     private final ElapsedTime clock=new ElapsedTime();
@@ -76,6 +79,7 @@ public final class AutoStateMachine implements AutoCloseable {
         this(opMode,position,selectedRoutine,false,false);
     }
     private AutoStateMachine(LinearOpMode opMode,AutoStartPosition position,Routine selectedRoutine,boolean robotRelative,boolean teamOneBackup) {
+        opMode.telemetry=ShooterDashboard.initialize(opMode.telemetry);
         this.opMode=opMode;this.position=position;this.robotRelative=robotRelative;this.teamOneBackup=teamOneBackup;
         int alliance=position==AutoStartPosition.RED_1||position==AutoStartPosition.RED_2?0:1;
         FieldLayout field=new FieldLayout();Pose start=field.roleStart(alliance,selectedRoutine==Routine.TEAM_TWO);
@@ -137,10 +141,8 @@ public final class AutoStateMachine implements AutoCloseable {
                 debugReadError="";return debugSensors;
             }
             public void apply(Outputs o){
-                // Every autonomous shot uses the exact same calibrated RPM
-                // multiplier.  Do not substitute a distance/odometry model
-                // part way through a four-pollen feed: that made later shots
-                // use a different flywheel target than the first shots.
+                // The routine selects distance-based target RPM. Update motor feedback
+                // every loop; battery compensation changes output power, not target RPM.
                 double shooterMultiplier=o.shooterPower;
                 debugOutputs=o.copy();
                 debugOutputs.shooterPower=shooterMultiplier;
@@ -153,7 +155,9 @@ public final class AutoStateMachine implements AutoCloseable {
                 stopped=false;
                 drive.drive(o.forward*Constants.AUTO_FORWARD_POWER_SIGN,o.strafeRight,o.turnClockwise);
                 double matchTime=clock.seconds();
-                shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed);
+                if(!shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed)){
+                    debugOutputs.shooterPower=debugOutputs.feederPower=0;
+                }
                 if(o.feederPower>0){
                     // A feed request after a 1.5 s gap begins a new batch (spin-up alone is 1 s).
                     if(matchTime-lastFeedRequestAt>1.5&&feedBatchCount<feedBatches.length){
@@ -316,6 +320,7 @@ public final class AutoStateMachine implements AutoCloseable {
         addDebugTelemetry();opMode.telemetry.update();
     }
     private void addDebugTelemetry(){
+        ShooterDashboard.addTelemetry(opMode.telemetry);
         double now=clock.seconds();
         if(camera!=null)camera.addTelemetry(opMode.telemetry,now,debugOutputs.shooterPower>0||debugOutputs.feederPower>0,
                 debugSensors==null?Vision.empty(0,now):debugSensors.vision);
@@ -326,8 +331,14 @@ public final class AutoStateMachine implements AutoCloseable {
         opMode.telemetry.addData("Destination",target==null?"None - stationary state":String.format(java.util.Locale.US,"X %.1f, Y %.1f in, heading %.1f deg",target.x,target.y,Math.toDegrees(target.heading)));
         if(target!=null&&debugSensors!=null)opMode.telemetry.addData("Distance to target (in)","%.1f",debugSensors.pose.distance(target));
         opMode.telemetry.addData("Drive request F / right / CW","%.2f / %.2f / %.2f",debugOutputs.forward,debugOutputs.strafeRight,debugOutputs.turnClockwise);
-        opMode.telemetry.addData("Shooter RPM multiplier / spindexer / intake","%.2f / %.2f / %.2f",debugOutputs.shooterPower,debugOutputs.feederPower,debugOutputs.intakePower);
+        opMode.telemetry.addData("Shooter RPM multiplier / spindexer / intake","%.3f / %.2f / %.2f",debugOutputs.shooterPower,debugOutputs.feederPower,debugOutputs.intakePower);
         opMode.telemetry.addData("Shooter RPM actual / target","%.0f / %.0f",shooter.getMeasuredRpm(),shooter.getTargetRpm());
+        shooter.addTelemetry(opMode.telemetry);
+        if(debugSensors!=null&&debugSensors.odometryValid&&debugSensors.pose!=null){
+            Pose pose=debugSensors.pose;
+            TableShooterCalibration.Solution shot=shotGeometry.atPose(pose.x,pose.y,Math.toDegrees(pose.heading));
+            if(shot.ready())opMode.telemetry.addData("Shooter-to-hive distance (in)","%.2f",shot.distanceInches);
+        }
         opMode.telemetry.addData("Shooter at speed (feed gate)",shooter.describeReadiness());
         opMode.telemetry.addData("Launch detection",shooter.describeLaunches());
         opMode.telemetry.addData("Match time (s)","%.1f",clock.seconds());
@@ -394,7 +405,7 @@ public final class AutoStateMachine implements AutoCloseable {
         try {
             if(camera!=null)camera.reset();
             if(mirroredTags!=null)mirroredTags.reset();
-            routine.start(alliance,Constants.SHOOTER_RPM_MULTIPLIER);
+            routine.start(alliance,Constants.SHOOTER_AUTO_START_MULTIPLIER);
             // Bounded, stationary wait; included in the match's 26/30-second clock.
             while(opMode.opModeIsActive()&&clock.seconds()<2){
                 odometry.update();
