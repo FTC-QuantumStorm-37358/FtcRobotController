@@ -8,6 +8,8 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibr
 public final class AutoShooterTarget {
     private final TableShooterCalibration table = TableShooterCalibration.live();
     private Solution solution;
+    private double lastX, lastY, lastHeading;
+    private boolean holdingDistance;
     // Integer button steps avoid drift. Bound trim to +/- one full RPM multiplier.
     private int trimSteps;
     private static final int MAX_TRIM_STEPS = (int) Math.round(1 / Constants.SHOOTER_AUTO_TRIM_INCREMENT);
@@ -26,15 +28,30 @@ public final class AutoShooterTarget {
 
     public void reset() {
         solution = null;
+        holdingDistance = false;
         trimSteps = 0;
     }
 
-    /** Consume the same fresh Pinpoint sample used for aiming; invalid samples erase readiness. */
+    /** Hold the last usable shooter distance through bad reads; never invent an initial pose. */
     public void updatePose(boolean valid, double x, double y, double headingDegrees) {
-        solution = valid ? table.atPose(x, y, headingDegrees) : null;
+        Solution sample = valid ? table.atPose(x, y, headingDegrees) : null;
+        if (sample != null && sample.ready()) {
+            solution = sample;
+            lastX = x;
+            lastY = y;
+            lastHeading = headingDegrees;
+            holdingDistance = false;
+        } else {
+            holdingDistance = solution != null;
+            if (holdingDistance) {
+                // Keep geometry fixed, while still honoring live Dashboard edits at that distance.
+                solution = table.atPose(lastX, lastY, lastHeading);
+            }
+        }
     }
 
     public boolean ready() { return solution != null && solution.ready(); }
+    public boolean isHoldingDistance() { return holdingDistance; }
     public Solution getSolution() { return solution; }
 
     /** Entered multipliers are absolute RPM fractions; no hidden reference-position bias. */

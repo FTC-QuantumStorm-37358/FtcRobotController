@@ -16,6 +16,8 @@ Ratios must be finite numbers from 0 to 1. **0.495 means 2970 RPM**, not 49.5% m
 
 Back+LB/LT still adds/subtracts 0.005 of temporary driver trim on top of the lookup ratio; it does not edit the table and resets on INIT. Autonomous has no driver trim.
 
+After the first valid pose, odometry loss holds the last accepted shooter distance indefinitely. RPM feedback and voltage compensation continue; driver trim and Dashboard edits still apply at that held distance. Fresh odometry resumes live targeting automatically. TeleOp reports `Shooter distance source: HOLDING LAST DISTANCE`; auto-aim still cancels without a valid pose. INIT clears the saved pose, and RPM/battery faults still stop output. This assumes the robot has not changed distance during the outage; it does not repair the I2C connection.
+
 ## Interpolation and initial entries
 
 FTCLib's piecewise cubic interpolation passes through every entered point, with continuous slope between segments. This is not a polynomial regression: a regression generally minimizes overall fitting error and need not pass through individual measurements. Below 30 inches/above 80 inches, the endpoint value is held. No extrapolation is applied.

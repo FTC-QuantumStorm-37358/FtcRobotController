@@ -89,8 +89,8 @@ public final class ShooterTeleOpTargetChecks {
         check(Math.abs(movedTarget * 100 - Math.rint(movedTarget * 100)) > .001,
                 "Automatic target remains smoothly interpolated");
         target.updatePose(false, -36, -62.9, -90);
-        near(latest.updateShooterTarget(movedTarget), 0, "Invalid sample zeros target");
-        check(!latest.shooterTargetReady(), "Invalid sample closes main-loop start/feed gate");
+        near(latest.updateShooterTarget(movedTarget), movedTarget, "Dropout preserves last target");
+        check(latest.shooterTargetReady() && target.isHoldingDistance(), "Dropout does not clear main-loop shooter latch");
         target.updatePose(true, -12.75, -63.25, -90);
         near(latest.updateShooterTarget(0), .490, "Trim survives pose recovery");
 
@@ -115,6 +115,12 @@ public final class ShooterTeleOpTargetChecks {
         check(latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "Valid output hook");
         near(controller.getTargetRpm(), 2940, "Distance plus trim reaches PIDF as RPM");
         near(power[0], .490, "Zero-error power uses trimmed target feedforward");
+        target.updatePose(false, 0, 0, 0);
+        for (int i = 0; i < 50; i++) {
+            check(latest.shooterTargetReady(), "Lost odometry does not switch running shooter OFF");
+            check(latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "PIDF keeps running during dropout");
+            near(controller.getTargetRpm(), 2940, "Held target remains 2940 RPM");
+        }
         volts[0] = 10.5;
         latest.applyShooterOutput(motor, latest.updateShooterTarget(0));
         near(power[0], .490 * 12 / 10.5, "Voltage scales PIDF result, including trim");
@@ -123,7 +129,11 @@ public final class ShooterTeleOpTargetChecks {
         near(latest.updateShooterTarget(0), .490, "Stopping leaves target trim intact");
         volts[0] = Double.NaN;
         check(!latest.applyShooterOutput(motor, .490), "Fault returns failure to main-loop stop latch");
-        near(power[0], 0, "Voltage fault stops output");
+        near(power[0], 0, "Voltage fault stops output even while distance held");
+        volts[0] = 12;
+        rpm[0] = Double.NaN;
+        check(!latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "RPM fault still stops held target");
+        near(power[0], 0, "Held distance cannot bypass RPM fault");
 
         QuantumStormTeleOp old = new QuantumStormTeleOp();
         old.gamepad2 = new Gamepad();

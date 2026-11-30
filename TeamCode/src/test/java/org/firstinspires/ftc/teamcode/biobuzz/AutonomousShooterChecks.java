@@ -55,9 +55,17 @@ public final class AutonomousShooterChecks {
             near(target.command(moved, 0), 0, "Zero configuration always disables shooting");
             near(target.command(start, .495), .495, "Return to start restores reference RPM");
         }
+        AutonomousShooter fresh = new AutonomousShooter(field.hive[0]);
+        Pose heldPose = new Pose(-60, -62.9, -Math.PI / 2);
+        double heldMultiplier = target.command(heldPose, .495);
+        check(Math.abs(heldMultiplier - .495) > .001, "Hold check uses non-default target");
         for (Pose invalid : new Pose[]{null, new Pose(Double.NaN, 0, 0), new Pose(73, 0, 0)}) {
-            near(target.command(invalid, .495), .495, "Existing stationary fallback now uses .495");
+            near(fresh.command(invalid, .495), .495, "No history still uses configured fallback");
+            near(target.command(invalid, .495), heldMultiplier, "Dropout retains last distance instead of defaulting");
+            near(target.targetRpm(), heldMultiplier * 6000, "Held RPM telemetry");
         }
+        near(target.command(null, 0), 0, "Disabled shooter remains off during dropout");
+        near(target.command(field.hive[0], .495), .495, "Fresh autonomous pose resumes live distance");
         near(target.command(field.hive[0], Double.NaN), 0, "Invalid reference multiplier disables");
         AutoShooterTarget teleop = new AutoShooterTarget();
         teleop.updatePose(true, -12.75, -63.25, -90);

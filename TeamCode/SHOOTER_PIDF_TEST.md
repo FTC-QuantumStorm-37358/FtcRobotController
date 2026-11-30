@@ -4,7 +4,7 @@ Driver Station entry: **Biobuzz-Quantum Storm Auto Power Control-latest 11/25**.
 
 This TeleOp combines location-based targeting with **FTCLib 2.1.1 `PIDFController`**, encoder RPM feedback, battery-compensated `setPower()`, and gamepad 2 Y rear-hive aiming. The previous standard TeleOp remains available as **Biobuzz-Quantum Storm Tele-Op-old** with its existing table/SDK velocity behavior. The redundant Auto-Shooter-Power entry is removed. Autonomous preselects the latest entry and now shares its distance-target/PIDF/battery approach; see [autonomous reference and behavior](AUTONOMOUS_SHOOTER_CONTROL.md).
 
-The latest entry uses its own Pinpoint sample for both aiming and shooter targeting, once per loop. Its A-button/readiness gate uses that same distance solution, rather than the old superclass's uninitialized odometry. Invalid aiming odometry or an invalid shot pose stops the automatic target, shooter and feeder. PIDF motor/voltage faults also stop shooter/feed. Recovery requires a fresh A press; it never starts the shooter automatically.
+The latest entry uses its own Pinpoint sample for both aiming and shooter targeting, once per loop. Its A-button/readiness gate uses that same distance solution, rather than the old superclass's uninitialized odometry. After one accepted pose, invalid odometry holds the last valid shooter distance until a fresh pose returns. PIDF/battery compensation and driver trim keep running; odometry recovery does not require another A press. Auto-aim still requires fresh valid odometry and cancels on a dropout. Before any valid pose, shooting is blocked. PIDF motor/voltage faults still stop shooter/feed and require a fresh A press after recovery.
 
 ## Controls
 
@@ -13,7 +13,7 @@ The latest entry uses its own Pinpoint sample for both aiming and shooter target
 - Tap gamepad 2 Y to turn the rear shooter toward the hive in the robot's quadrant. Y never starts the shooter. Move a gamepad 1 drive stick beyond 0.10, press gamepad 2 B, or hold gamepad 2 START to cancel the turn.
 - Hold BACK and tap LB/LT to add/subtract **0.005** (30 RPM) of relative trim. The trim remains added to the automatic distance target as the robot moves, during A/B stops, and across sensor recovery; a new INIT resets it to zero. Trim storage is bounded to +/-1.0 and the final target to 0–6000 RPM. Holding a shoulder does not repeat; LB+LT cancels, START suppresses adjustment, and releasing START/pressing BACK while a shoulder is held does not apply a step. A shoulder held through START must be released first.
 - Existing D-pad/flower controls remain. In this entry, feeding requires the shooter ON at a nonzero target, a healthy controller and no active aiming turn. Feeding is also blocked on the aim completion/fault/cancellation loop, then returns to the manual D-pad controls. This is not an at-speed feed interlock.
-- Invalid odometry or a controller fault stops shooter/feed. Release A and press it again after fixing the fault to retry.
+- Invalid odometry holds the previous distance without a timeout; telemetry shows `HOLDING LAST DISTANCE`. A new INIT clears the held pose. RPM/battery controller faults still stop shooter/feed and require a fresh A to retry.
 
 ## Field setup and rear-hive aiming
 

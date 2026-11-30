@@ -62,11 +62,45 @@ public final class AutoShooterTargetChecks {
             near(target.getMultiplier(), 0, "Positive trim cannot override invalid pose");
         }
         target.updatePose(false, -12.75, -63.25, -90);
-        near(target.getMultiplier(), 0, "Invalid Pinpoint sample blocks despite valid last-known pose");
+        near(target.getMultiplier(), 0, "No accepted pose means dropout cannot fabricate a distance");
         target.updatePose(true, -12.75, -63.25, -90);
         near(target.getMultiplier(), .500, "Recovery restores distance target plus existing trim");
         target.adjustTrim(-1);
         near(target.getMultiplier(), .495, "One negative press exactly cancels positive trim");
-        System.out.println("Default 2970 RPM, mirrored geometry, table bias, persistent trim, limits and invalid-pose checks passed.");
+        double heldDistance = target.getSolution().distanceInches;
+        for (int i = 0; i < 5000; i++) {
+            // Even plausible but untrusted coordinates must not move the held distance/hive.
+            target.updatePose(false, 36, 60, 90);
+            check(target.ready() && target.isHoldingDistance(), "Dropout retains shooter readiness indefinitely");
+            near(target.getSolution().distanceInches, heldDistance, "Dropout freezes geometry");
+            near(target.getMultiplier(), .495, "No target drift during dropout");
+        }
+        for (double bad : new double[]{Double.NaN, Double.POSITIVE_INFINITY, -72.1, 72.1}) {
+            target.updatePose(true, bad, 0, 0);
+            check(target.isHoldingDistance(), "Malformed/out-of-field pose also holds last distance");
+            near(target.getMultiplier(), .495, "Bad sample never replaces previous good solution");
+        }
+        target.adjustTrim(-1);
+        near(target.getMultiplier(), .490, "Driver can still trim held target by .005");
+        target.updatePose(true, -36, -62.9, -90);
+        check(!target.isHoldingDistance(), "Fresh pose resumes live targeting automatically");
+        near(target.getMultiplier(), table.atPose(-36, -62.9, -90).rpm / 6000 - .005,
+                "Recovery uses new distance and preserves driver trim");
+        target.updatePose(true, -12.75, -61.35, -90); // Exact 50-inch distance.
+        double old50 = org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterRpmTable.RATIO_50_IN;
+        try {
+            org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterRpmTable.RATIO_50_IN = .57;
+            target.updatePose(false, 0, 0, 0);
+            near(target.getSolution().distanceInches, 50, "Dashboard edit keeps held distance");
+            near(target.getMultiplier(), .565, "Dashboard edit applies at held distance, with existing trim");
+        } finally {
+            org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterRpmTable.RATIO_50_IN = old50;
+            org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterDashboard.snapshot();
+        }
+        target.reset();
+        target.updatePose(false, -12.75, -63.25, -90);
+        check(!target.ready() && !target.isHoldingDistance(), "New INIT discards old held pose");
+        near(target.getMultiplier(), 0, "No previous-run target leaks into new INIT");
+        System.out.println("Default RPM, geometry, trim, dropout hold/recovery, live edits, limits and reset checks passed.");
     }
 }

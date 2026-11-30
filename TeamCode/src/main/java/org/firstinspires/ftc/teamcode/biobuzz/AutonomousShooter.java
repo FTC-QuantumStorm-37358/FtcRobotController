@@ -23,16 +23,17 @@ final class AutonomousShooter {
     double command(Pose pose,double fallbackMultiplier){
         double fallback=Double.isFinite(fallbackMultiplier)
                 ?Math.max(0,Math.min(1,fallbackMultiplier)):0;
-        if(fallback==0||pose==null||!pose.finite()){
+        if(fallback==0){
             targetRpm=fallback*Constants.SHOOTER_BASE_RPM;
             return fallback;
         }
-        calibration.updatePose(true,pose.x,pose.y,Math.toDegrees(pose.heading));
+        if(pose==null)calibration.updatePose(false,0,0,0);
+        else calibration.updatePose(pose.finite(),pose.x,pose.y,Math.toDegrees(pose.heading));
         if(!calibration.ready()){
             targetRpm=fallback*Constants.SHOOTER_BASE_RPM;
             return fallback;
         }
-        // Dashboard multipliers directly specify RPM. The fallback applies only without a usable pose.
+        // Reuse the last distance on dropout; fallback applies only before any usable pose.
         double multiplier=calibration.getMultiplier();
         targetRpm=multiplier*Constants.SHOOTER_BASE_RPM;
         return multiplier;

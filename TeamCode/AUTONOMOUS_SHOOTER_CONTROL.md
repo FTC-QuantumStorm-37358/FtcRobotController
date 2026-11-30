@@ -17,7 +17,7 @@ distance = hypot(hx - shooterX, hy - shooterY)
 targetRPM = 6000 * cubicMultiplierTable(distance)
 ```
 
-The default fallback multiplier is **0.495**. It applies only when pose data is unusable; valid poses use the Dashboard table directly. Zero configuration disables the shooter. There is no reference bias or autonomous RPM offset. The hive is (±12.75, ±6) in the robot center's quadrant, with positive-side axis ties. Autonomous's canonical role coordinates may be rotated 180 degrees from the physical alliance field frame; symmetric mirrored hives preserve this distance calculation.
+The default fallback multiplier is **0.495**. It applies only before any usable pose has been accepted; valid poses use the Dashboard table directly. Zero configuration disables the shooter. There is no reference bias or autonomous RPM offset. The hive is (±12.75, ±6) in the robot center's quadrant, with positive-side axis ties. Autonomous's canonical role coordinates may be rotated 180 degrees from the physical alliance field frame; symmetric mirrored hives preserve this distance calculation.
 
 The live 30–80-inch table, FTCLib cubic interpolation and rear offset are shared with the latest TeleOp. See [Dashboard editing and persistence](DASHBOARD_SHOOTER_TABLE.md). This does not estimate ball slip, change the fixed hood, or guarantee a successful shot.
 
@@ -36,7 +36,7 @@ The controller runs on every active output loop, including when the requested RP
 
 The autonomous state machine still decides whether shooting is authorized and retains its existing aim/tag/inventory checks, timed spin-up, feed windows, spindexer pulse/gap, route, parking and STOP behavior. Invalid RPM, battery, target or computed output commands **zero shooter and feeder power**; exceptions during controller updates attempt both stops. A later healthy loop may resume output if the routine still authorizes shooting. Existing time-based feed attempts continue to use their original timing; a controller fault does not guarantee completion or retry of all balls. The normal autonomous mechanism retains master’s RPM-readiness dwell, bounded feed wait, end-of-batch forcing, launch detection and parking cutoff.
 
-Existing stationary-shot pose handling is retained: the routine may use its last pose during a transient Pinpoint loss, and `AutonomousShooter` uses the configured reference multiplier if the supplied pose is missing, nonfinite or out of field. This is distinct from TeleOp's fresh-A restart requirement. It does not bypass existing autonomous motion/aim gates. RPM and voltage feedback still apply to a fallback target.
+The shooter target adapter holds the last valid distance when the supplied pose is missing, nonfinite or out of field. It uses the configured fallback multiplier only before receiving any valid pose. Fresh poses resume live distance targeting; RPM/voltage feedback continue during a hold. Existing autonomous motion, aim, shot authorization and STOP gates still apply.
 
 INIT, STOP and zero target command zero motor power and clear PIDF accumulation. Autonomous never sends `setVelocity()` commands. Its legacy `RobotIO.Outputs.shooterPower` field still carries an RPM multiplier, not motor power.
 

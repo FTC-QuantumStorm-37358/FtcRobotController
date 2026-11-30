@@ -67,7 +67,7 @@ motor.setPower(clamp(power, 0, 1))
 
 Trim changes the RPM setpoint, not motor output after regulation. Bounded integral correction remains enabled. Battery voltage changes the power needed to reach the requested RPM, not the desired RPM itself.
 
-Invalid Pinpoint samples, nonfinite/out-of-field poses or PIDF/voltage faults stop shooter/feed. A fresh A after recovery is required. Existing drive, intake, flower, pulsed feed and D-pad release guards remain. Feed requires shooter ON at a nonzero target and a valid solution/controller, and pauses during aiming. There is no measured-RPM-at-speed feeding interlock.
+Invalid Pinpoint samples and nonfinite/out-of-field poses hold the last accepted shooter distance, without a timeout, while RPM feedback, battery compensation and driver trim continue. Fresh valid odometry automatically resumes live distance updates. Before the first valid pose, shooting is blocked; INIT clears the held pose. Auto-aim still cancels on invalid odometry. PIDF/RPM/voltage faults stop shooter/feed and require a fresh A after recovery. Existing drive, intake, flower, pulsed feed and D-pad release guards remain. Feed requires shooter ON at a nonzero target and a valid solution/controller, and pauses during aiming. There is no measured-RPM-at-speed feeding interlock.
 
 Telemetry shows pose, selected hive, actual/lookup distance, base RPM/multiplier, driver trim, final trimmed target, measured RPM, battery voltage and PIDF/applied power. STOP and exceptions in the control loop zero motor power and stop the other mechanisms.
 

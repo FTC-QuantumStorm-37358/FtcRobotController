@@ -51,6 +51,7 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
             Quadrant selected = Quadrant.at(x, y);
             if (selected != start) {
                 start = selected;
+                shooterTarget.reset();
                 odometry.setPose(startPose());
             }
             updateOdometryAndTarget();
@@ -158,6 +159,9 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         TableShooterCalibration.Solution shot = shooterTarget.getSolution();
         telemetry.addData("Start reference", start);
         telemetry.addData("Shot solution", shot == null ? "NO VALID ODOMETRY" : shot.status);
+        telemetry.addData("Shooter distance source", shooterTarget.isHoldingDistance()
+                ? "HOLDING LAST DISTANCE - odometry unavailable"
+                : shooterTarget.ready() ? "LIVE ODOMETRY" : "WAITING FOR FIRST VALID POSE");
         if (shooterTarget.ready()) {
             telemetry.addData("Shooter distance inches", shot.distanceInches);
             telemetry.addData("Hive quadrant / target (in)", "%s / %.2f, %.2f",
@@ -193,6 +197,6 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         telemetry.addData("PIDF P / I / D / F", "%.6f / %.6f / %.6f / %.6f",
                 Constants.SHOOTER_PIDF_P, Constants.SHOOTER_PIDF_I,
                 Constants.SHOOTER_PIDF_D, Constants.SHOOTER_PIDF_F);
-        telemetry.addLine("Feeder requires shooter ON; after a sensor fault, release A then press it to retry");
+        telemetry.addLine("Odometry loss holds distance; RPM/battery faults stop shooter and require a fresh A");
     }
 }
