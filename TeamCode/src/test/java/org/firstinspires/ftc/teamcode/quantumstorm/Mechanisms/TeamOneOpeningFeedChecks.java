@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
 
 import java.lang.reflect.Proxy;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import java.util.Collections;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.MotorConfigurationType;
@@ -34,7 +36,7 @@ public final class TeamOneOpeningFeedChecks {
                     switch (method.getName()) {
                         case "getMotorType": return type[0];
                         case "setMotorType": type[0] = (MotorConfigurationType) values[0]; return null;
-                        case "setVelocity": target[0] = (double) values[0] / 6.0; return null;
+                        case "setVelocity": throw new AssertionError("No Hub velocity commands");
                         case "getVelocity": return target[0] == 0 ? 0.0 : (target[0] - 11) * 6.0;
                         default: return null;
                     }
@@ -44,7 +46,7 @@ public final class TeamOneOpeningFeedChecks {
                     if (method.getName().equals("setPower")) feed[0] = (double) values[0];
                     return null;
                 });
-        Shooter shooter = new Shooter(motor, feeder, () -> clock[0]);
+        Shooter shooter = new Shooter(motor, feeder, Collections.singletonList((VoltageSensor)Proxy.newProxyInstance(VoltageSensor.class.getClassLoader(),new Class<?>[]{VoltageSensor.class},(p,m,v)->12.0)), () -> clock[0]);
         FieldLayout field = new FieldLayout();
         RobotIO.Pose start = field.hive[0];
         RobotIO io = new RobotIO() {
@@ -54,6 +56,7 @@ public final class TeamOneOpeningFeedChecks {
                 return new Sensors(start, clock[0], odometryValid, false, -1, Vision.empty(0, clock[0]));
             }
             public void apply(Outputs o) {
+                target[0]=o.shooterPower*Constants.SHOOTER_BASE_RPM;
                 shooter.apply(o.shooterPower, o.feederPower, clock[0] < Constants.AUTO_LAST_FEED_START_SEC, o.forceFeed);
             }
             public int detectedShots() { return shooter.getDetectedShots(); }
@@ -79,7 +82,7 @@ public final class TeamOneOpeningFeedChecks {
         one.colorPickupEnabled = true;
         one.gardenYellowWindowEnabled = false;
         one.translationPowerMultiplier = 1;
-        one.start(0, Constants.SHOOTER_RPM_MULTIPLIER);
+        one.start(0, Constants.SHOOTER_AUTO_START_MULTIPLIER);
 
         int pulses = 0;
         boolean wasOn = false;

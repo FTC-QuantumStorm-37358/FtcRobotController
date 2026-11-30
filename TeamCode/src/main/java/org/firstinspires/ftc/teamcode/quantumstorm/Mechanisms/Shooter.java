@@ -4,6 +4,8 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import java.util.function.DoubleSupplier;
 
@@ -18,6 +20,7 @@ public class Shooter {
 
     private final DcMotorEx shooter;
     private double targetRpm;
+    private final ShooterPidfControl control;
     private final CRServo feeder;
     private boolean feederPulseActive;
     private final org.firstinspires.ftc.teamcode.biobuzz.FeedCadence cadence=new org.firstinspires.ftc.teamcode.biobuzz.FeedCadence(Constants.SPINDEXER_FEED_PULSE_SEC,Constants.SPINDEXER_SHOT_GAP_SEC);
@@ -36,39 +39,38 @@ public class Shooter {
 
     public Shooter(HardwareMap hardwareMap) {
         this(hardwareMap.get(DcMotorEx.class, Constants.SHOOTER_MOTOR),
-                hardwareMap.get(CRServo.class, Constants.SHOOTER_SERVO));
+                hardwareMap.get(CRServo.class, Constants.SHOOTER_SERVO),hardwareMap.voltageSensor);
     }
 
-    Shooter(DcMotorEx shooter,CRServo feeder) {
-        this(shooter,feeder,()->System.nanoTime()/1e9);
+    public Shooter(DcMotorEx shooter,CRServo feeder,Iterable<VoltageSensor> voltageSensors) {
+        this(shooter,feeder,voltageSensors,()->System.nanoTime()/1e9);
     }
 
-    /** Desktop checks inject a clock to exercise the settle time without sleeping. */
-    Shooter(DcMotorEx shooter,CRServo feeder,DoubleSupplier clock) {
+    /** Desktop checks inject a clock without changing the controller or feed gates. */
+    Shooter(DcMotorEx shooter,CRServo feeder,Iterable<VoltageSensor> voltageSensors,DoubleSupplier clock) {
         this.shooter=shooter;
         this.feeder=feeder;
         this.clock=clock;
 
         shooter.setDirection(DcMotor.Direction.FORWARD);
-        ShooterMotorConfiguration.apply(shooter);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        control=new ShooterPidfControl(shooter,voltageSensors);
         feeder.setDirection(CRServo.Direction.REVERSE);
 
         stop();
     }
 
     public void spinUp() {
-        apply(Constants.SHOOTER_RPM_MULTIPLIER,0);
+        apply(Constants.SHOOTER_AUTO_START_MULTIPLIER,0);
     }
 
     /** RobotIO.shooterPower is a fraction of SHOOTER_BASE_RPM, not motor power. */
-    public void apply(double rpmMultiplier,double feedPower) {
-        apply(rpmMultiplier,feedPower,true);
+    public boolean apply(double rpmMultiplier,double feedPower) {
+        return apply(rpmMultiplier,feedPower,true);
     }
 
-    public void apply(double rpmMultiplier,double feedPower,boolean newPulsesAllowed) {
-        apply(rpmMultiplier,feedPower,newPulsesAllowed,false);
+    public boolean apply(double rpmMultiplier,double feedPower,boolean newPulsesAllowed) {
+        return apply(rpmMultiplier,feedPower,newPulsesAllowed,false);
     }
 
     /**
@@ -76,15 +78,16 @@ public class Shooter {
      * starts no new one. forceFeed=true (end of a preload window) starts pulses without waiting for
      * flywheel speed or the minimum-RPM floor; the pulse/OFF-gap cadence still applies.
      */
-    public void apply(double rpmMultiplier,double feedPower,boolean newPulsesAllowed,boolean forceFeed) {
-        double scale=Double.isFinite(rpmMultiplier)?Math.max(-1,Math.min(1,rpmMultiplier)):0;
-        targetRpm=Constants.SHOOTER_BASE_RPM*scale;
-        // One RPM is six degrees per second; the SDK uses the configured encoder resolution.
-        shooter.setVelocity(targetRpm*6.0,AngleUnit.DEGREES);
+    public boolean apply(double rpmMultiplier,double feedPower,boolean newPulsesAllowed,boolean forceFeed) {
+        boolean healthy;
+        try { healthy=control.update(rpmMultiplier); }
+        catch(RuntimeException failure){stop();throw failure;}
+        targetRpm=control.getTargetRpm();
+        double scale=targetRpm/Constants.SHOOTER_BASE_RPM;
         double now=now();
         // Track recovery every running loop, including spin-up, so the settle time is already
         // complete when the routine first requests feeding. No encoder read while stopped.
-        double measured=targetRpm==0?Double.NaN:getMeasuredRpm();
+        double measured=targetRpm==0?Double.NaN:control.getCurrentRpm();
         boolean atSpeed=readyGate.update(targetRpm,measured,now);
         boolean feedRequested=scale>0&&feedPower>0;
         if(!feedRequested||feederPulseActive)heldSince=Double.NaN;
@@ -100,6 +103,7 @@ public class Shooter {
         trackLaunch(measured,now,pulseStarted);
         feederPulseActive=feederCommand>0;
         feeder.setPower(feederCommand*Constants.SHOOTER_SERVO_POWER);
+        return healthy;
     }
 
     private void trackLaunch(double measured,double now,boolean pulseStarted){
@@ -150,7 +154,7 @@ public class Shooter {
     public boolean isFeederPulseActive() { return feederPulseActive; }
 
     public void feed() {
-        feeder.setPower(cadence.apply(1,now())*Constants.SHOOTER_SERVO_POWER);
+        feeder.setPower(cadence.apply(targetRpm>0?1:0,now())*Constants.SHOOTER_SERVO_POWER);
     }
 
     public void stopFeed() {
@@ -163,6 +167,20 @@ public class Shooter {
         targetRpm=0;
         cadence.apply(0,now());
         feederPulseActive=false;
-        SafeShutdown.run(()->shooter.setVelocity(0),()->feeder.setPower(0));
+        SafeShutdown.run(control::stop,()->feeder.setPower(0));
+    }
+    public void addTelemetry(Telemetry telemetry) {
+        telemetry.addData("Shooter PIDF state", control.getStatus());
+        telemetry.addData("Shooter actual RPM", control.getCurrentRpm());
+        telemetry.addData("Shooter target RPM", control.getTargetRpm());
+        telemetry.addData("Shooter battery volts", control.getBatteryVolts());
+        telemetry.addData("Shooter applied power", control.getAppliedPower());
+        telemetry.addData("PIDF sampled / target RPM", "%.0f / %.0f",
+                control.getCurrentRpm(), control.getTargetRpm());
+        telemetry.addData("Shooter battery (V)", "%.2f", control.getBatteryVolts());
+        telemetry.addData("PIDF / compensated / applied power", "%.3f / %.3f / %.3f",
+                control.getRawPower(), control.getCompensatedPower(), control.getAppliedPower());
+        telemetry.addData("PIDF integral power / limit", "%.3f / %.2f",
+                control.getIntegralPower(), Constants.SHOOTER_PIDF_MAX_INTEGRAL_POWER);
     }
 }

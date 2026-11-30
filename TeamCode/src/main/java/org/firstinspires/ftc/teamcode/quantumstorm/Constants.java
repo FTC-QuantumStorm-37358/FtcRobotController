@@ -14,7 +14,8 @@ public class Constants {
     // Autonomous preselectTeleOp must match the TeleOp name exactly
     // =========================================================
 
-    public final static String TELEOP_NAME = "Biobuzz-Quantum Storm Tele-Op";
+    public final static String TELEOP_NAME = "Biobuzz-Quantum Storm Auto Power Control-latest 11/25";
+    public final static String OLD_TELEOP_NAME = "Biobuzz-Quantum Storm Tele-Op-old";
 
     // =========================================================
     // DEVICE NAMES
@@ -60,7 +61,7 @@ public class Constants {
     // SDK's generic GoBILDA 5202/3/4 profile instead describes the 99.5:1 gearbox.
     public final static double SHOOTER_ENCODER_TICKS_PER_REV = 28.0;
     public final static double SHOOTER_GEAR_RATIO = 1.0;
-    /** Fixed autonomous/TeleOp flywheel command: 48% of 6000 RPM = 2880 RPM. */
+    /** Legacy TeleOp initial setting before distance targeting; latest/auto use the reference below. */
     public final static double SHOOTER_RPM_MULTIPLIER = 0.48;
     public final static double SHOOTER_RPM_MULTIPLIER_INCREMENT = 0.01; // 60 RPM
     public final static double SHOOTER_RPM_MULTIPLIER_MIN = -1.0;
@@ -77,10 +78,6 @@ public class Constants {
     public final static double SHOOTER_READY_MIN_TOLERANCE_RPM = 50;
     public final static double SHOOTER_READY_SETTLE_SEC = 0.10;
     public final static double SHOOTER_READY_MAX_WAIT_SEC = 0.9;
-    // Autonomous-only correction added to the distance-table (or fallback) RPM target; TeleOp is unchanged.
-    // The Team One start-pose table value is about 2929 RPM. This offset
-    // commands about 2830 RPM there; tune in 30 RPM steps on the robot.
-    public final static double AUTO_SHOOTER_RPM_OFFSET = -50;
     // Autonomous launch detection: each feed pulse opens a 0.6 s window; a drop of 4% of target below the
     // RPM at pulse start counts one launch when the window closes. A feed batch then ends after
     // AUTO_BALLS_TO_SHOOT launches, or after 3 pulses in a row without one once a ball has fired.
@@ -101,9 +98,10 @@ public class Constants {
     // Positive ends earlier; negative drives farther. -8 in is about 20 cm farther.
     public final static double AUTO_PARK_STOP_EARLIER_IN = -8.0;
 
-    // Separate New Shooter Power Control test entry: provisional FTCLib gains, output in motor-power units.
+    // Shared latest TeleOp/autonomous FTCLib gains, output in motor-power units.
     // kF multiplies target RPM; bounded integral removes the observed persistent speed shortfall.
-    public final static double SHOOTER_PIDF_TEST_DEFAULT_MULTIPLIER = 0.48;
+    public final static double SHOOTER_AUTO_START_MULTIPLIER = 0.495; // Pose-unavailable fallback; seeded table also gives 2970 RPM at start
+    public final static double SHOOTER_AUTO_TRIM_INCREMENT = 0.005; // 30 RPM per press
     public final static double SHOOTER_PIDF_P = 0.0001;
     public final static double SHOOTER_PIDF_I = 0.0002;
     public final static double SHOOTER_PIDF_D = 0.0;

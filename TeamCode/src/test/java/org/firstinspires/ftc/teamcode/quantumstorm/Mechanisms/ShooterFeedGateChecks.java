@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
 
 import java.lang.reflect.Proxy;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import java.util.Collections;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.MotorConfigurationType;
@@ -36,7 +38,7 @@ public final class ShooterFeedGateChecks {
                     if (method.getName().equals("setPower")) feed[0] = (double) values[0];
                     return null;
                 });
-        return new Shooter(motor, feeder, () -> clock[0]);
+        return new Shooter(motor, feeder, Collections.singletonList((VoltageSensor)Proxy.newProxyInstance(VoltageSensor.class.getClassLoader(),new Class<?>[]{VoltageSensor.class},(p,m,v)->12.0)), () -> clock[0]);
     }
 
     private static void step(Shooter s, double t, double measuredRpm, double feedPower) {
@@ -86,9 +88,9 @@ public final class ShooterFeedGateChecks {
      * while fewer than four launches are confirmed. Returns {balls launched, pulses fed unsettled,
      * time of the fourth launch}.
      */
-    private static double[] preloadWindow(double dip, double recoverSec, double forceLast) {
+    private static double[] preloadWindow(double window, double dip, double recoverSec, double forceLast) {
         Shooter s = newShooter();
-        double window = Constants.AUTO_TEAM_ONE_FEED_TIME_SEC, launchAt = Double.NEGATIVE_INFINITY, fourthAt = Double.NaN;
+        double launchAt = Double.NEGATIVE_INFINITY, fourthAt = Double.NaN;
         int pulses = 0, launched = 0;
         boolean wasOn = false;
         for (int i = 0; i * .02 < window; i++) {
@@ -180,17 +182,21 @@ public final class ShooterFeedGateChecks {
         // Force-feeding the end of the 6 s preload window. The failure case: after a shot the flywheel
         // stays just outside the band (but above the floor), so every pulse waits the full max wait.
         double force = Constants.AUTO_FORCE_FEED_LAST_SEC;
-        double[] stuckNoForce = preloadWindow(120, 1e9, 0), stuckForce = preloadWindow(120, 1e9, force);
+        double[] stuckNoForce = preloadWindow(6, 120, 1e9, 0), stuckForce = preloadWindow(6, 120, 1e9, force);
         check(stuckNoForce[0] == 3, "Without forcing, a flywheel stuck outside the band launches only three in 6 s");
         check(stuckForce[0] == 4 && stuckForce[2] < Constants.AUTO_TEAM_ONE_FEED_TIME_SEC,
                 "Forcing the last " + force + " s launches the fourth preload inside 6 s (got " + (int) stuckForce[0] + ")");
         // When the flywheel recovers normally, forcing never changes when the fourth ball leaves.
         for (double[] m : new double[][]{{250, .5}, {200, 1.0}}) {
-            double[] off = preloadWindow(m[0], m[1], 0), forced = preloadWindow(m[0], m[1], force);
+            double[] off = preloadWindow(6, m[0], m[1], 0), forced = preloadWindow(6, m[0], m[1], force);
             check(off[0] == 4 && forced[0] == 4 && Math.abs(off[2] - forced[2]) < 1e-9,
                     "Normal recovery (dip " + m[0] + ", " + m[1] + " s): forcing must not change the fourth launch");
         }
         System.out.printf("Preload window: stuck flywheel 3 -> 4 balls with forcing (4th at %.2f s).%n", stuckForce[2]);
+
+        double[] current = preloadWindow(Constants.AUTO_TEAM_ONE_FEED_TIME_SEC, 120, 1e9, force);
+        check(current[0] == 4 && current[2] < Constants.AUTO_TEAM_ONE_FEED_TIME_SEC,
+                "Current configured preload window still launches all four");
 
         // Launch detection: four real dips are counted, later empty pulses are not, and the
         // fourth launch is confirmed well before the old 6 s window would have ended.
