@@ -10,11 +10,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.MecanumDrive;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.FlowerIntake;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.ShooterVelocityControl;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.ShooterVelocityControl;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.SpindexerControls;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration.Solution;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration.Solution;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;

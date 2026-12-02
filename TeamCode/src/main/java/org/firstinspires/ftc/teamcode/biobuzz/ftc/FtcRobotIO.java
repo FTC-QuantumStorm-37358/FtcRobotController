@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.hardware.*;
 import org.firstinspires.ftc.robotcore.external.navigation.*;
 import org.firstinspires.ftc.teamcode.biobuzz.RobotIO;
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.ShooterVelocityControl;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.ShooterVelocityControl;
 
 /** FTC SDK adapter. No socket, desktop Java or browser dependency is deployed to the robot. */
 public final class FtcRobotIO implements RobotIO,AutoCloseable {

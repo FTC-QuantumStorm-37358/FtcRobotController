@@ -20,7 +20,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.MecanumDrive;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.FlowerIntake;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.Intake;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.Shooter;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.Shooter;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PollenInventory;
 

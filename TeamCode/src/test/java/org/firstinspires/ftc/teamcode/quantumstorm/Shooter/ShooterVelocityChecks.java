@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
+package org.firstinspires.ftc.teamcode.quantumstorm.Shooter;
 
 import java.lang.reflect.Proxy;
 import com.qualcomm.robotcore.hardware.CRServo;
