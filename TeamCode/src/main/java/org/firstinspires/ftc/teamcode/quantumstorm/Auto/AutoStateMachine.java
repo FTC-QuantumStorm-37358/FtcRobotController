@@ -153,7 +153,11 @@ public final class AutoStateMachine implements AutoCloseable {
                 stopped=false;
                 drive.drive(o.forward*Constants.AUTO_FORWARD_POWER_SIGN,o.strafeRight,o.turnClockwise);
                 double matchTime=clock.seconds();
-                shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed);
+                // A zero autonomous shooter command means truly OFF: stop the
+                // velocity controller and feeder rather than merely requesting
+                // a zero RPM target while the rest of the robot is moving.
+                if(shooterMultiplier==0)shooter.stop();
+                else shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed);
                 if(o.feederPower>0){
                     // A feed request after a 1.5 s gap begins a new batch (spin-up alone is 1 s).
                     if(matchTime-lastFeedRequestAt>1.5&&feedBatchCount<feedBatches.length){
@@ -207,39 +211,15 @@ public final class AutoStateMachine implements AutoCloseable {
             // Team 1 begins at a taped, fixed preload-shot pose. A missing tx
             // must not prevent its opening four-pollen feed. The backup still
             // uses AprilTag aim at the second, Team Two wall-shot position.
-            one.aimForShooting=teamOneBackup;
+            one.aimForShooting=false;
             one.colorPickupEnabled=true;
             // Keep the incoming Limelight options available, but disabled for
             // the established taped autonomous route until they are tuned.
             one.gardenYellowWindowEnabled=false;
             one.translationPowerMultiplier=1;
-            one.useTeamTwoFollowUpShot=teamOneBackup;
+            one.useTeamTwoFollowUpShot=false;
+            one.backupFallbackToTeamTwoShot=teamOneBackup;
             one.gardenPassLimit=teamOneBackup?2:0;
-            // The contingency route crosses to the opposite wall after Garden.
-            // Keep enough time for four paced shots while reserving its nearby
-            // Team Two parking half before the fixed 26-second park cutoff.
-            if(teamOneBackup){
-                one.spinUpSeconds=.60;
-                // Four pollen need at least four paced index advances.  Keep a
-                // full paced feed window before either Garden departure
-                // or the follow-up-shot park transition.
-                one.feedSeconds=6.0;
-                // Two longer measured strokes sweep farther into the Garden,
-                // then the backup immediately starts its Team Two shot route.
-                one.gardenTransitPower=.70;
-                one.gardenRepositionPower=.60;
-                one.gardenAdvancePower=.60;
-                // Both Backup passes reach fully into the Garden before the
-                // back/right reset and Team Two shot transfer. The time value
-                // is only the stale-odometry fallback for the same full stroke.
-                one.gardenPassDistanceInches=20.0;
-                one.gardenFirstPassSeconds=2.50;
-                one.gardenRepositionSeconds=.18;
-                // Use the same Garden staging distance as normal Team 1.
-                // The previous six-inch stop made the initial backward leg
-                // too long and let the following sideways move clip the Hive.
-                one.gardenStagingOffsetInches=18.0;
-            }
             routine=one;
         }else if(selectedRoutine==Routine.TEAM_TWO){
             TeamTwoHiveAuto two=new TeamTwoHiveAuto(io,field);

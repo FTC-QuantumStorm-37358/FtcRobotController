@@ -79,8 +79,8 @@ public class Constants {
     public final static double SHOOTER_READY_MAX_WAIT_SEC = 0.9;
     // Autonomous-only correction added to the distance-table (or fallback) RPM target; TeleOp is unchanged.
     // The Team One start-pose table value is about 2929 RPM. This offset
-    // commands about 2830 RPM there; tune in 30 RPM steps on the robot.
-    public final static double AUTO_SHOOTER_RPM_OFFSET = -50;
+    // commands about 2800 RPM there; tune in 30 RPM steps on the robot.
+    public final static double AUTO_SHOOTER_RPM_OFFSET = -40;
     // Autonomous launch detection: each feed pulse opens a 0.6 s window; a drop of 4% of target below the
     // RPM at pulse start counts one launch when the window closes. A feed batch then ends after
     // AUTO_BALLS_TO_SHOOT launches, or after 3 pulses in a row without one once a ball has fired.
@@ -98,8 +98,8 @@ public class Constants {
     // The last 6 inches of each leg stay at the usual 0.90; all other Garden trips are unchanged. Range (0, 1].
     public final static double AUTO_GARDEN_RETRY_TRANSIT_POWER = 0.8;
     // Team One normal parking: signed final-reverse adjustment in inches.
-    // Positive ends earlier; negative drives farther. -8 in is about 20 cm farther.
-    public final static double AUTO_PARK_STOP_EARLIER_IN = -8.0;
+    // Positive ends earlier; negative drives farther. -6 in is about 15 cm farther.
+    public final static double AUTO_PARK_STOP_EARLIER_IN = -6.0;
 
     // Separate New Shooter Power Control test entry: provisional FTCLib gains, output in motor-power units.
     // kF multiplies target RPM; bounded integral removes the observed persistent speed shortfall.
@@ -337,9 +337,9 @@ public class Constants {
     /** Team 1 keeps feeding longer so all four preloads can clear before Garden travel. */
     public final static double AUTO_TEAM_ONE_FEED_TIME_SEC = 8;
     /** Final portion of the opening preload shot that may feed without waiting for readiness. */
-    public final static double AUTO_FORCE_FEED_LAST_SEC = 1.5;
+    public final static double AUTO_FORCE_FEED_LAST_SEC = 2;
     /** Longer final-feed reserve for Team 1's AprilTag-authorized retry shot. */
-    public final static double AUTO_TEAM_ONE_RETRY_FORCE_FEED_LAST_SEC = 2.5;
+    public final static double AUTO_TEAM_ONE_RETRY_FORCE_FEED_LAST_SEC = 3;
     /** Match Team 1's longer feed window so all four preloads can clear. */
     public final static double AUTO_TEAM_TWO_FEED_TIME_SEC = AUTO_TEAM_ONE_FEED_TIME_SEC;
     public final static double AUTO_AIM_TOLERANCE_DEG = 2.0;       // AprilTag tx within this = aligned

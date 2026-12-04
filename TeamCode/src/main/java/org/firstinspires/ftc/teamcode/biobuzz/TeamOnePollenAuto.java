@@ -5,7 +5,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.*;
 
 /** Team One: paced preloads, camera-guided Garden pickup, parking. */
 public final class TeamOnePollenAuto implements RobotController {
-    public enum State { SHOOTING, POST_SHOT_TAG_WAIT, TO_GARDEN, TO_GARDEN_BACK, TO_GARDEN_RIGHT, GARDEN_ALIGN_HEADING, INTAKE_GARDEN, GARDEN_BACK_UP, GARDEN_RIGHT_SHIFT, GARDEN_RESTORE_HEADING, GARDEN_FORWARD_RETRY, TO_TEAM_TWO_SHOT, RETURN_TO_START_SHOT, RETURN_BACK_FROM_GARDEN, RETURN_STRAFE_TO_SHOT_LANE, RETURN_FORWARD_TO_SHOT, WAIT_FOR_TEAM_TWO_TAG, FOLLOW_UP_SHOOTING, OBSERVE_TILT, WAIT_TILT, CLEAR_PICKUP, SEARCH, APPROACH, CLOSE_PICKUP, REPOSITION, WAITING, PARK, STOPPED, ERROR }
+    public enum State { SHOOTING, POST_SHOT_TAG_WAIT, TO_GARDEN, TO_GARDEN_BACK, TO_GARDEN_RIGHT, GARDEN_ALIGN_HEADING, INTAKE_GARDEN, GARDEN_BACK_UP, GARDEN_RIGHT_SHIFT, GARDEN_RESTORE_HEADING, GARDEN_FORWARD_RETRY, TO_TEAM_TWO_SHOT, RETURN_TO_START_SHOT, RETURN_BACK_FROM_GARDEN, RETURN_STRAFE_TO_SHOT_LANE, RETURN_FORWARD_TO_SHOT, RETURN_ALIGN_SHOT_HEADING, WAIT_FOR_TEAM_TWO_TAG, FOLLOW_UP_SHOOTING, OBSERVE_TILT, WAIT_TILT, CLEAR_PICKUP, SEARCH, APPROACH, CLOSE_PICKUP, REPOSITION, WAITING, PARK, STOPPED, ERROR }
     private final RobotIO io;
     private final FieldLayout field;
     private final Navigator nav;
@@ -72,6 +72,8 @@ public final class TeamOnePollenAuto implements RobotController {
     public boolean colorPickupEnabled=false,collectBlue=true,collectRed=false;
     /** Optional Limelight Garden-exit behavior; disabled for the proven match route. */
     public boolean gardenYellowWindowEnabled=false;
+    /** Backup only: use Team Two's known shot pose when the returned Team One check sees no tag. */
+    public boolean backupFallbackToTeamTwoShot=false;
     /** Multiplies translation commands when a controlled field tune is needed. */
     public double translationPowerMultiplier=1;
     /** Backup mode: after two Garden passes, use Team Two's taped wall shot and fire only on a live tag. */
@@ -159,7 +161,7 @@ public final class TeamOnePollenAuto implements RobotController {
             +(recoverPollenAfterTilt?(tiltConfirmed?" · Hive tilt confirmed":" · Tilt not yet confirmed"):" · Garden collection mode")+" · normal Team 1 parks near 29-30 s; stop at 30 s";}
     public Pose destination(){return running&&(state==State.PARK||moving())?destination:null;}
     public List<Pose> route(){return nav.route();}
-    private boolean moving(){return state==State.TO_GARDEN||state==State.TO_GARDEN_BACK||state==State.TO_GARDEN_RIGHT||state==State.TO_TEAM_TWO_SHOT||state==State.RETURN_TO_START_SHOT||state==State.OBSERVE_TILT||state==State.CLEAR_PICKUP||state==State.REPOSITION;}
+    private boolean moving(){return state==State.TO_GARDEN||state==State.TO_GARDEN_BACK||state==State.TO_GARDEN_RIGHT||state==State.TO_TEAM_TWO_SHOT||state==State.RETURN_TO_START_SHOT||state==State.RETURN_BACK_FROM_GARDEN||state==State.RETURN_STRAFE_TO_SHOT_LANE||state==State.RETURN_FORWARD_TO_SHOT||state==State.OBSERVE_TILT||state==State.CLEAR_PICKUP||state==State.REPOSITION;}
     private boolean gardenMotion(){return state==State.TO_GARDEN||state==State.TO_GARDEN_BACK||state==State.TO_GARDEN_RIGHT||state==State.INTAKE_GARDEN||state==State.GARDEN_BACK_UP||state==State.GARDEN_RIGHT_SHIFT||state==State.GARDEN_RESTORE_HEADING||state==State.GARDEN_FORWARD_RETRY;}
     /**
      * Split the old diagonal translation into a backward leg and then a right
@@ -199,8 +201,8 @@ public final class TeamOnePollenAuto implements RobotController {
         double clear=gardenStagingOffsetInches;
         returnBack=new Pose(current.x-clear*c,current.y-clear*s,h);
         double toShotX=destination.x-returnBack.x,toShotY=destination.y-returnBack.y;
-        // The prior return ended slightly to the robot's right. Keep a small
-        // inward margin on this sideways leg and finish on the taped lane.
+        // Use the original pose-based sideways distance so the normal and
+        // Backup routines return exactly as they did before the 63-inch tune.
         double lateral=(toShotX*s-toShotY*c)*.90;
         returnSide=new Pose(returnBack.x+lateral*s,returnBack.y-lateral*c,h);
         returnSideDistance=Math.abs(lateral);
@@ -230,7 +232,7 @@ public final class TeamOnePollenAuto implements RobotController {
         return age>=gardenFirstPassSeconds;
     }
     private void followUpShotOrPark(){
-        if(!useTeamTwoFollowUpShot){park();return;}
+        if(!useTeamTwoFollowUpShot&&!backupFallbackToTeamTwoShot){park();return;}
         collecting=false;
         destination=field.teamTwoWallHive[alliance];
         // First step into the deliberately open gap between the Flower and
@@ -250,6 +252,9 @@ public final class TeamOnePollenAuto implements RobotController {
         enter(State.TO_GARDEN);
     }
     private void finishFixedGardenPasses(){
+        // The fixed Garden sequence is complete. Do not keep pulling pollen
+        // during the return drive; the robot can carry at most four.
+        collecting=false;
         if(useTeamTwoFollowUpShot){followUpShotOrPark();return;}
         if(repeatStartShotAfterGarden){
             planReturnToStartShot();
@@ -356,7 +361,11 @@ public final class TeamOnePollenAuto implements RobotController {
         // push into an occupied legal parking half without touching the Flower.
         Pose location=field.teamOneStartSidePark[alliance];
         double heading=current.heading;
-        double gapX=alliance==0?-42:42;
+        // When the Hive has tipped and the normal route remains at the Garden,
+        // stage two inches closer to the Flower. This shortens the first
+        // sideways move and leaves more margin from the Hive post.
+        double gapX=!postShotTagAuthorized&&!useTeamTwoFollowUpShot
+                ?(alliance==0?-46:46):(alliance==0?-42:42);
         // Use a wider field-side lane so the second strafe reaches the
         // parking corridor instead of leaving the robot too close to Flower.
         // Keep the final lane inside the Flower clearance corridor.  The
@@ -508,8 +517,14 @@ public final class TeamOnePollenAuto implements RobotController {
             double age=now-stateAt;
             switch(state){
                 case SHOOTING:
-                    // The timed window is the upper limit; flywheel-confirmed launches end it early.
-                    if(feedElapsed>=feedSeconds||batchEnd.complete(io)){
+                    // The opening preload batch can finish early when launch
+                    // detection confirms it is empty.  The AprilTag-authorized
+                    // return shot must instead use its entire timed window
+                    // (unless the global parking deadline takes over), because
+                    // its inventory reading is not reliable enough to cut it
+                    // short after only part of the four-pollen batch.
+                    boolean returnShot=repeatStartShotAfterGarden;
+                    if(feedElapsed>=feedSeconds||(!returnShot&&batchEnd.complete(io))){
                         if(current==null){message="Preloads complete; waiting for a valid Pinpoint pose before Garden departure";break;}
                         if(!recoverPollenAfterTilt){
                             if(repeatStartShotAfterGarden){
@@ -579,7 +594,12 @@ public final class TeamOnePollenAuto implements RobotController {
                         message="AprilTag authorization latched at taped shot pose; begin retry shot";
                     }else{
                         checkingReturnShotTags=false;repeatStartShotAfterGarden=false;gardenPassLimit=0;
-                        beginGarden();message="No qualifying AprilTag in 2 seconds; resume Garden intake until 26-second parking";
+                        if(backupFallbackToTeamTwoShot){
+                            followUpShotOrPark();
+                            message="No qualifying Team One AprilTag in 2 seconds; drive to Team Two shot pose for immediate backup feed";
+                        }else{
+                            beginGarden();message="No qualifying AprilTag in 2 seconds; resume Garden intake until 26-second parking";
+                        }
                     }
                     break;
                 case TO_GARDEN:
@@ -599,8 +619,11 @@ public final class TeamOnePollenAuto implements RobotController {
                 case TO_GARDEN_RIGHT:
                     out.strafeRight=gardenOutboundPower(gardenRightDistance);
                     if(gardenLegDone(gardenRightDistance)){
-                        enter(State.GARDEN_ALIGN_HEADING);
-                        message="Garden reached; preserve arrival heading before intake";
+                        // The taped Garden route is translation-only.  Do not
+                        // spend time making a small heading correction after
+                        // the strafe: start the intake stroke immediately.
+                        enter(State.INTAKE_GARDEN);
+                        message="Garden reached; start forward intake without turning";
                     }else message="Garden transit: strafing right; hold heading";
                     break;
                 case GARDEN_ALIGN_HEADING:
@@ -627,11 +650,11 @@ public final class TeamOnePollenAuto implements RobotController {
                     if(!fixedGardenPasses()&&gardenBall!=null)
                         out.strafeRight=Math.abs(gardenBall.tx)>6?FieldLayout.clip(gardenBall.tx*.012,.12):0;
                     // Keep driving the intake forward until it has measured four
-                    // pieces or the parking deadline takes over.
-                    double headingError=Double.isFinite(gardenIntakeHeading)?Pose.angle(gardenIntakeHeading-current.heading):0;
-                    if(!fixedGardenPasses())
-                        out.turnClockwise=-FieldLayout.clip(Math.toDegrees(headingError)*.05,.22);
-                    message=fixedGardenPasses()?"Fixed Garden pass: full forward wall push; no turn or strafe":"Garden intake: hold first-pass heading; drive until four pieces or parking";
+                    // pieces or the parking deadline takes over. The route is
+                    // intentionally translation-only: pollen contact must not
+                    // trigger small corrective turns.
+                    out.turnClockwise=0;
+                    message=fixedGardenPasses()?"Fixed Garden pass: full forward wall push; no turn or strafe":"Garden intake: drive forward without heading corrections";
                     break;
                 case GARDEN_BACK_UP:
                     out.forward=-gardenRepositionPower;out.intakePower=1;
@@ -639,7 +662,7 @@ public final class TeamOnePollenAuto implements RobotController {
                     break;
                 case GARDEN_RIGHT_SHIFT:
                     out.strafeRight=gardenRepositionPower;out.intakePower=1;
-                    if(age>=gardenRepositionSeconds){enter(State.GARDEN_RESTORE_HEADING);message="Garden retry: restore first-pass heading";}
+                    if(age>=gardenRepositionSeconds){enter(State.GARDEN_FORWARD_RETRY);message="Garden retry: strafe complete; immediately drive forward without turning";}
                     break;
                 case GARDEN_RESTORE_HEADING:
                     double restoreError=Double.isFinite(gardenIntakeHeading)?Pose.angle(gardenIntakeHeading-current.heading):0;
@@ -651,8 +674,7 @@ public final class TeamOnePollenAuto implements RobotController {
                     out.forward=gardenAdvancePower;out.intakePower=1;
                     Target retryBall=pollen(s.vision,now);
                     if(!fixedGardenPasses()&&retryBall!=null)out.strafeRight=Math.abs(retryBall.tx)>6?FieldLayout.clip(retryBall.tx*.012,.12):0;
-                    double retryHeadingError=Double.isFinite(gardenIntakeHeading)?Pose.angle(gardenIntakeHeading-current.heading):0;
-                    if(!fixedGardenPasses())out.turnClockwise=-FieldLayout.clip(Math.toDegrees(retryHeadingError)*.05,.22);
+                    out.turnClockwise=0;
                     if((fixedGardenPasses()?gardenPassDone(age):age>=.60)){
                         if(fixedGardenPasses()){
                             gardenPassesCompleted++;
@@ -664,7 +686,14 @@ public final class TeamOnePollenAuto implements RobotController {
                     break;
                 case TO_TEAM_TWO_SHOT:
                     out=directMoveToTeamTwoShot();
-                    if(out==null){enter(State.WAIT_FOR_TEAM_TWO_TAG);message="At Team Two wall shot; waiting for a fresh AprilTag before follow-up feed";}
+                    if(out==null){
+                        if(backupFallbackToTeamTwoShot){
+                            enter(State.FOLLOW_UP_SHOOTING);
+                            message="At Team Two wall shot; known tipped Hive, begin backup feed immediately";
+                        }else{
+                            enter(State.WAIT_FOR_TEAM_TWO_TAG);message="At Team Two wall shot; waiting for a fresh AprilTag before follow-up feed";
+                        }
+                    }
                     break;
                 case RETURN_TO_START_SHOT:
                     // Retained only for compatibility with saved simulator
@@ -690,20 +719,44 @@ public final class TeamOnePollenAuto implements RobotController {
                     }else message="Return route: strafing to original shot lane; hold heading";
                     break;
                 case RETURN_FORWARD_TO_SHOT:
-                    // The strafe leg already put the chassis on the original
-                    // shot lane. Finish with a proportional forward-only move
-                    // so it arrives at the taped pose without overshooting,
-                    // hitting the wall, or making a sideways correction.
+                    // The strafe leg already puts the chassis on the original
+                    // shot lane. Finish with a proportional forward-only move.
                     double forwardDx=destination.x-current.x,forwardDy=destination.y-current.y;
                     double forwardC=Math.cos(current.heading),forwardS=Math.sin(current.heading);
                     double forwardRemaining=forwardDx*forwardC+forwardDy*forwardS;
-                    out.forward=FieldLayout.clip(forwardRemaining*.16,gardenTransitPower);
+                    // Slightly slower than the former .16 gain to protect the
+                    // taped shot pose if the bumper contacts the border.
+                    out.forward=FieldLayout.clip(forwardRemaining*.14,gardenTransitPower);
                     out.strafeRight=out.turnClockwise=0;
-                    if(current.distance(destination)<=1.0||forwardRemaining<=1.0){
+                    // Keep the original full approach distance to the taped
+                    // wall shot; only its proportional power is reduced.
+                    // Pinpoint can be a few inches off after the Garden wall
+                    // contact.  Do not wait forever for an exact final pose:
+                    // use the same measured-distance-or-timed-leg completion
+                    // policy as the outbound Garden route.
+                    boolean returnForwardComplete=current.distance(destination)<=1.0
+                            ||forwardRemaining<=1.0
+                            ||age>=Math.max(.45,returnForwardDistance/8.0+.55);
+                    if(returnForwardComplete){
+                        enter(State.RETURN_ALIGN_SHOT_HEADING);
+                        message="Original taped shot pose reached; restore -90 degree starting heading";
+                    }else message="Return route: driving forward into original taped shot pose";
+                    break;
+                case RETURN_ALIGN_SHOT_HEADING:
+                    // The Garden route is translation-only, but bumping pollen or a
+                    // field border can still leave the chassis slightly skewed.  The
+                    // original Team One shot pose faces -90 degrees, so recover that
+                    // exact heading before evaluating tags or feeding a retry shot.
+                    double returnHeadingError=Pose.angle(-Math.PI/2-current.heading);
+                    out.forward=out.strafeRight=0;
+                    if(Math.abs(returnHeadingError)<=Math.toRadians(2)||age>=1.25){
                         checkingReturnShotTags=true;
                         enter(State.POST_SHOT_TAG_WAIT);
-                        message="Original taped shot pose reached; begin two-second AprilTag check";
-                    }else message="Return route: driving forward into original taped shot pose";
+                        message="Original taped shot pose aligned to -90 degrees; begin two-second AprilTag check";
+                    }else{
+                        out.turnClockwise=-FieldLayout.clip(Math.toDegrees(returnHeadingError)*.05,.25);
+                        message="Return route: turning to -90 degree starting heading";
+                    }
                     break;
                 case WAIT_FOR_TEAM_TWO_TAG:
                     if(aimForShooting&&!shootingAlignment.align(s,now,out)){
@@ -886,6 +939,14 @@ public final class TeamOnePollenAuto implements RobotController {
                 default:break;
             }
             if(state!=before||!running)out=new Outputs();
+            // Shooter and feeder may run only inside an active shot. This is
+            // deliberately enforced at the final output gate so a transition
+            // to movement/intake stops the flywheel immediately.
+            if(state!=State.SHOOTING&&state!=State.FOLLOW_UP_SHOOTING){
+                out.shooterPower=0;
+                out.feederPower=0;
+                out.forceFeed=false;
+            }
             boolean backupGardenStroke=fixedGardenPasses()&&(state==State.INTAKE_GARDEN||state==State.GARDEN_BACK_UP||state==State.GARDEN_RIGHT_SHIFT||state==State.GARDEN_RESTORE_HEADING||state==State.GARDEN_FORWARD_RETRY);
             out.intakePower=running&&state!=State.PARK&&(backupGardenStroke||(collecting&&s.ballCount<4))?1:0;
             if(state==before&&colorPickupActive())ColorPickup.steer(s,now,out,collectBlue,collectRed);
