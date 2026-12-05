@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.biobuzz;
 
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.AutoShooterTarget;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
 import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.Pose;
 
 /**

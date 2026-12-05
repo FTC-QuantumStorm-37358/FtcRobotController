@@ -4,8 +4,8 @@ import java.lang.reflect.Method;
 import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.*;
 import org.firstinspires.ftc.teamcode.biobuzz.ftc.FtcHardwareConfig;
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.AutoShooterTarget;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 
 /** Production autonomous target adapter and real routine ticks, using synthetic field/camera data. */
 public final class AutonomousShooterChecks {

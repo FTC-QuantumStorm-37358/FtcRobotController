@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
+package org.firstinspires.ftc.teamcode.quantumstorm.Shooter;
 
 /** Ideal projectile model calibrated to the two straight shots, with an affine ball-speed/RPM fit. */
 public final class DistanceShooterCalibration {

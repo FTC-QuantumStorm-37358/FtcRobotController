@@ -1,6 +1,6 @@
-package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
+package org.firstinspires.ftc.teamcode.quantumstorm.Shooter;
 
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
 
 /** Distance geometry, reference calibration and persistent relative trim with real FTCLib interpolation. */
 public final class AutoShooterTargetChecks {

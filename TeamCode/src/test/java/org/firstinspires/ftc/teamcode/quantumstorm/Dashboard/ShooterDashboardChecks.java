@@ -7,8 +7,8 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import com.arcrobotics.ftclib.util.InterpLUT;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.AutoShooterTarget;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 
 /** Real cubic lookup, live targets and persistent calibration, without motors or Android. */
 public final class ShooterDashboardChecks {

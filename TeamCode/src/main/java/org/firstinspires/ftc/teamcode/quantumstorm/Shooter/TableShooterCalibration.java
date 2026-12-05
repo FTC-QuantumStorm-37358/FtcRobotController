@@ -1,10 +1,10 @@
-package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
+package org.firstinspires.ftc.teamcode.quantumstorm.Shooter;
 
 import com.arcrobotics.ftclib.util.InterpLUT;
 import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterDashboard;
 import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterTableCurve;
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
 
 /**
  * Starting RPM calibration from Stealth Robotics' AutonomousPrime2026 ShotCalculator.

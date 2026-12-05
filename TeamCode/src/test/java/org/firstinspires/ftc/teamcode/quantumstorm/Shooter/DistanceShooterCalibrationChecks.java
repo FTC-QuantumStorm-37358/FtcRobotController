@@ -1,8 +1,8 @@
-package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
+package org.firstinspires.ftc.teamcode.quantumstorm.Shooter;
 
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Solution;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Status;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Solution;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Status;
 
 /** Checks shot measurements, all field quadrants, falling arrivals, and impossible solutions. */
 public final class DistanceShooterCalibrationChecks {

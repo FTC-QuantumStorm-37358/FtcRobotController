@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.quantumstorm.DriveChain;
 
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
 
 /** One nonblocking, shortest-path turn to aim a centered rear shooter at the same-quadrant hive. */
 public final class RearHiveAim {

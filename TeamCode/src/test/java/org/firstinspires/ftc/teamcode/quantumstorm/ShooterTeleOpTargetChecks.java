@@ -12,8 +12,8 @@ import java.util.Collections;
 import org.firstinspires.ftc.teamcode.quantumstorm.Auto.TeamOneAutonomous;
 import org.firstinspires.ftc.teamcode.quantumstorm.Auto.TeamTwoAutonomous;
 import org.firstinspires.ftc.teamcode.quantumstorm.Auto.TeamOneBackupAutonomous;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.AutoShooterTarget;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.ShooterPidfControl;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.ShooterPidfControl;
 
 /** Real TeleOp hooks, gamepad edges, and output controller; no OpMode or physical hardware runs. */
 public final class ShooterTeleOpTargetChecks {

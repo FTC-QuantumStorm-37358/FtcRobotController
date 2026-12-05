@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.RearHiveAim;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.RearHiveAim.State;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.RearHiveAim.InvalidPoseReason;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
 
 /** Pure geometry and timed state-machine checks; no robot or blocking waits. */
 public final class RearHiveAimChecks {

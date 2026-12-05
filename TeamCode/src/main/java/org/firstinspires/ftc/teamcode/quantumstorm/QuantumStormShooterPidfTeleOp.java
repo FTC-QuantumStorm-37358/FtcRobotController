@@ -8,11 +8,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.MecanumDrive;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.RearHiveAim;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.AutoShooterTarget;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.DistanceShooterCalibration.Quadrant;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.ShooterPidfControl;
-import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.TableShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.ShooterPidfControl;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 
 /** Distance target plus driver trim, external PIDF/battery control, and gamepad 2 Y rear aiming. */
