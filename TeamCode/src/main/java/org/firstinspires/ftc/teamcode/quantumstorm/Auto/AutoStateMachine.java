@@ -86,6 +86,7 @@ public final class AutoStateMachine implements AutoCloseable {
         odometry=new PinpointOdometry(opMode.hardwareMap,new Pose2D(DistanceUnit.INCH,start.x,start.y,AngleUnit.RADIANS,start.heading));
         initStage("Initializing shooter and intake; OFF until START");
         shooter=new Shooter(opMode.hardwareMap);intake=new Intake(opMode.hardwareMap);
+        if (selectedRoutine == Routine.TEAM_ONE && !teamOneBackup) shooter.enableBrakeOnStop();
         initStage("Initializing flower_servo: arm LIFTS now");
         flowerIntake=new FlowerIntake(opMode.hardwareMap);flowerIntake.lift();
         field.upperTagHeight=selectedRoutine==Routine.TEAM_TWO?Constants.TEAM_TWO_UPPER_TAG_HEIGHT_IN:Constants.TEAM_ONE_UPPER_TAG_HEIGHT_IN;

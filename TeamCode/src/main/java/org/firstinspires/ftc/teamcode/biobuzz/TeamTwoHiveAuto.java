@@ -6,7 +6,7 @@ import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.*;
 
 /** Hardware Team Two: opposite-wall shots, independently verified own far Cell, Flower, park. */
 public final class TeamTwoHiveAuto implements RobotController {
-    public enum State { TO_HIVE, RETURN_STRAFE_TO_HIVE, RETURN_FORWARD_TO_HIVE, VERIFY_HIVE, SHOOTING, RETREAT_FROM_HIVE, ALIGN_FLOWER, TO_FLOWER, LOWER_FLOWER_ARM, PRESS_FLOWER, BACK_AWAY_FROM_FLOWER, RAISE_FLOWER_ARM, CLEAR_FLOWER, TO_OUTLET_LANE, TO_PICKUP, INTAKE, SETTLING, WAITING, PARK, PARK_CLEAR_BACK, PARK_CLEAR_SIDE, STOPPED, ERROR }
+    public enum State { TO_HIVE, RETURN_STRAFE_TO_HIVE, RETURN_FORWARD_TO_HIVE, VERIFY_HIVE, SHOOTING, RETREAT_FROM_HIVE, ALIGN_FLOWER, TO_FLOWER, LOWER_FLOWER_ARM, PRESS_FLOWER, BACK_AWAY_FROM_FLOWER, RAISE_FLOWER_ARM, CLEAR_FLOWER, TO_OUTLET_LANE, TO_PICKUP, INTAKE, SETTLING, WAITING, PARK_TURN, PARK, PARK_CLEAR_BACK, PARK_CLEAR_SIDE, STOPPED, ERROR }
     private final RobotIO io;
     private final FieldLayout field;
     private final Navigator nav;
@@ -26,7 +26,7 @@ public final class TeamTwoHiveAuto implements RobotController {
     /** First (preload) batch: final seconds that feed without waiting for flywheel speed (0 = off). */
     public double forceFeedLastSeconds=0;
     /** Bounded Flower collection before returning to the rear-facing wall shot. */
-    public double flowerIntakeSeconds=4.0,flowerPressSeconds=2.20,latestReturnShotSeconds=17.0;
+    public double flowerIntakeSeconds=4.0,latestReturnShotSeconds=17.0;
     /** Short mechanical-only waits; keep the Flower route fluent between drive legs. */
     // The lower dwell is intentionally longer than the raise dwell: the arm
     // must be fully down before the robot makes contact with the Flower.
@@ -43,7 +43,6 @@ public final class TeamTwoHiveAuto implements RobotController {
                 ||!Double.isFinite(parkingToleranceInches)||parkingToleranceInches<=0||parkingToleranceInches>3
                 ||!Double.isFinite(forceFeedLastSeconds)||forceFeedLastSeconds<0||forceFeedLastSeconds>feedSeconds
                 ||!Double.isFinite(flowerIntakeSeconds)||flowerIntakeSeconds<=0||flowerIntakeSeconds>8
-                ||!Double.isFinite(flowerPressSeconds)||flowerPressSeconds<=0||flowerPressSeconds>8
                 ||!Double.isFinite(flowerArmLowerSeconds)||flowerArmLowerSeconds<.15||flowerArmLowerSeconds>2
                 ||!Double.isFinite(flowerArmRaiseSeconds)||flowerArmRaiseSeconds<.15||flowerArmRaiseSeconds>2
                 ||!Double.isFinite(latestReturnShotSeconds)||latestReturnShotSeconds<8||latestReturnShotSeconds>=26)
@@ -92,7 +91,7 @@ public final class TeamTwoHiveAuto implements RobotController {
     public String lastError(){return error;}
     public double shooterTargetRpm(){return shooter.targetRpm();}
     public String status(){return state+String.format(java.util.Locale.ROOT," · %.1f / 30 s · ",io.nowSeconds()-startAt)+message
-            +" · measured "+measuredPollen+" pollen / "+measuredBalls+" total · feed attempts "+batches+" / 2 · require FOUR pollen and own far Cell UP · park by 27 s; stop at 30 s";}
+            +" · measured "+measuredPollen+" pollen / "+measuredBalls+" total · feed attempts "+batches+" / 2 · require FOUR pollen and own far Cell UP · start parking at 26 s; stop at 30 s";}
     public Pose destination(){return running&&(state==State.TO_HIVE||state==State.RETURN_STRAFE_TO_HIVE||state==State.RETURN_FORWARD_TO_HIVE||state==State.RETREAT_FROM_HIVE||state==State.ALIGN_FLOWER||state==State.TO_FLOWER||state==State.CLEAR_FLOWER||state==State.TO_OUTLET_LANE||state==State.TO_PICKUP||state==State.PARK)?destination:null;}
     public List<Pose> route(){return nav.route();}
     private void park(){
@@ -101,7 +100,13 @@ public final class TeamTwoHiveAuto implements RobotController {
         // The long diagonal can graze a frame corner between navigation samples.
         parkVia=(alliance==0?current.y:-current.y)<-32
                 ?new Pose(alliance==0?-56:56,alliance==0?-40:40,current.heading):null;
-        Pose slot=field.teamTwoGardenSidePark[alliance];destination=new Pose(slot.x,slot.y,current.heading);enter(State.PARK);message="Other-half parking; shooter, feeder and intake OFF";
+        Pose slot=field.teamTwoGardenSidePark[alliance];
+        destination=new Pose(slot.x,slot.y,-Math.PI/2);
+        enter(State.PARK_TURN);
+        message="Parking: follow original route while turning toward -90 degrees";
+    }
+    private boolean parking(){
+        return state==State.PARK_TURN||state==State.PARK||state==State.PARK_CLEAR_BACK||state==State.PARK_CLEAR_SIDE;
     }
     private boolean fullPollenLoad(Sensors s){return s.ballCount==4&&s.pollenCount==4;}
     private Pose flowerApproach(){return field.teamTwoFlowerTouch[alliance];}
@@ -170,7 +175,7 @@ public final class TeamTwoHiveAuto implements RobotController {
         }
         return out;
     }
-    /** Controlled vector parking: no route planner can block the required 27-second park. */
+    /** Controlled vector parking: no route planner can block the required 26-second park. */
     private Outputs directParkMove(Pose target){
         double dx=target.x-current.x,dy=target.y-current.y;
         double c=Math.cos(current.heading),s=Math.sin(current.heading);
@@ -238,8 +243,8 @@ public final class TeamTwoHiveAuto implements RobotController {
             if(usablePose)current=s.pose;
             measuredBalls=s.ballCount;measuredPollen=s.pollenCount;double elapsed=now-startAt;
             // The scheduled park takes priority over a later bad sample. It uses the last
-            // good pose, so a transient stale frame cannot prevent the 27-second fallback.
-            if(elapsed>=27&&state!=State.PARK){
+            // good pose, so a transient stale frame cannot prevent the 26-second fallback.
+            if(elapsed>=26&&!parking()){
                 if(current==null){message="Odometry unavailable; holding until a valid pose is received for parking";out.pipeline=pipeline();io.apply(out);return;}
                 park();
             }
@@ -259,8 +264,6 @@ public final class TeamTwoHiveAuto implements RobotController {
                 }
             }
             if(s.ballCount>=4)collecting=false;
-            // Team Two receives the full requested 27 seconds for scoring;
-            // its faster direct park controller then owns the final 3 seconds.
             hive.update(s.vision,now);
             shotGate.update(farTags(s.vision),now);
             State before=state;double age=now-stateAt;
@@ -411,7 +414,7 @@ public final class TeamTwoHiveAuto implements RobotController {
                     if(!practiceTagLatched&&!batchFed&&!fullPollenLoad(s)){spinAt=Double.NaN;enter(State.VERIFY_HIVE);message="Full load changed before feed; reverify four pollen";break;}
                     // The second wall shot is the final scoring opportunity.
                     // Once it has begun, keep it running for the complete timed
-                    // window unless the 27-second parking override takes over.
+                    // window unless the 26-second parking override takes over.
                     // Inventory/RPM launch estimates can be early while pollen
                     // is still entering the feeder, so they must not end batch 2.
                     if(batches==0&&batchFed&&s.ballCount==0&&s.pollenCount==0){finishFeed();break;}
@@ -439,27 +442,20 @@ public final class TeamTwoHiveAuto implements RobotController {
                     message="Fresh own far Cell UP; "+(out.feederPower>0?"timed feeding":"spinning up");
                     break;
                 case PRESS_FLOWER:
-                    // The TO_FLOWER pose is exactly +90 degrees for Red and
-                    // -90 degrees for Blue: straight toward the Flower. Drive
-                    // only after the arm has had time to lower while stopped.
-                    if(age>=flowerPressSeconds){enter(State.BACK_AWAY_FROM_FLOWER);message="Two Flower intake sweeps complete; back away and raise intake immediately";}
-                    else {
-                        // This is deliberately time-based rather than vision- or
-                        // odometry-based: every Flower visit runs exactly two
-                        // seconds with intake enabled. Spend most of each cycle
-                        // pushing forward to carry pollen into the intake, then
-                        // use only a short reverse shake to release more pollen.
-                        // No strafe or turn is allowed near the Flower.
-                        out.intakePower=1;
-                        // The initial push is deliberately longer so released
-                        // pollen has time to fall into the intake. Keep the
-                        // total two-sweep window unchanged by shortening only
-                        // the later forward portion.
-                        double phase=age<1.50?age:age-1.50;
-                        out.forward=phase< (age<1.50?1.50:1.2) ?.40:-.16;
-                        message="Flower intake active: rapid forward/back sweep ("
-                                +String.format(java.util.Locale.ROOT,"%.1f",Math.max(0,flowerPressSeconds-age))
-                                +" s remaining)";
+                    // Keep the arm down and drive straight through three pickup passes.
+                    double repeatStart = 1.50;
+                    double reverseSeconds = .15;
+                    double repeatForwardSeconds = 1.20;
+                    double repeatCycle = reverseSeconds + repeatForwardSeconds;
+                    if (age >= repeatStart + 2 * repeatCycle) {
+                        enter(State.BACK_AWAY_FROM_FLOWER);
+                        message = "Three Flower intake passes complete; back away";
+                    } else {
+                        out.intakePower = 1;
+                        boolean reversing = age >= repeatStart
+                                && (age - repeatStart) % repeatCycle < reverseSeconds;
+                        out.forward = reversing ? -.16 : .40;
+                        message = reversing ? "Flower intake: short reverse" : "Flower intake: forward pickup";
                     }
                     break;
                 case LOWER_FLOWER_ARM:
@@ -516,25 +512,44 @@ public final class TeamTwoHiveAuto implements RobotController {
                     if(age>=3.5){enter(State.WAITING);message="Scoring attempts complete; wait for parking";}
                     break;
                 case WAITING:break;
+                case PARK_TURN:
+                    double headingError=Pose.angle(destination.heading-current.heading);
+                    if(Math.abs(headingError)<=Math.toRadians(3)||age>=2.0){
+                        enter(State.PARK);
+                        message="Parking turn complete or timed out; drive to parking";
+                    }else{
+                        // Follow the original field-space parking route during
+                        // the turn. The live heading converts its direction
+                        // back to robot-relative motor commands.
+                        Pose turnTarget=parkVia==null?destination:parkVia;
+                        if(parkVia!=null&&current.distance(parkVia)<=parkingToleranceInches){
+                            parkVia=null;
+                            turnTarget=destination;
+                        }
+                        if(current.distance(turnTarget)>parkingToleranceInches)
+                            out=directParkMove(turnTarget);
+                        out.turnClockwise=-FieldLayout.clip(Math.toDegrees(headingError)*.035,.80);
+                    }
+                    break;
                 case PARK:
                     Pose parkTarget=parkVia==null?destination:parkVia;
                     if(current.distance(parkTarget)<=parkingToleranceInches){
                         if(parkVia!=null){parkVia=null;message="Parking bypass reached; continue directly to parking";}
                         else{enter(State.PARK_CLEAR_BACK);message="Parking location reached; make tiny wall-clearance reverse";}
-                    }else{out=directParkMove(parkTarget);message="27-second park: direct controlled drive to parking";}
+                    }else{out=directParkMove(parkTarget);message="26-second park: direct controlled drive to parking";}
                     break;
                 case PARK_CLEAR_BACK:
                     // A deliberately tiny reverse after reaching the target
                     // keeps the chassis from resting against the wall.
                     if(age>=.28){enter(State.PARK_CLEAR_SIDE);message="Parking wall-clearance reverse complete; make tiny sideways clearance";}
-                    else out.forward=-.12;
+                    else out.forward=-.12*Math.signum(Math.cos(current.heading-field.teamTwoWallHive[alliance].heading));
                     break;
                 case PARK_CLEAR_SIDE:
                     // Keep the robot inside its parking half while releasing
                     // any wall contact. Alliance mirroring keeps the nudge
                     // directed inward on either side of the field.
                     if(age>=.12){running=false;message="Parked clear of wall: all outputs OFF";}
-                    else out.strafeRight=alliance==0?.10:-.10;
+                    else out.strafeRight=(alliance==0?.10:-.10)*Math.signum(Math.cos(current.heading-field.teamTwoWallHive[alliance].heading));
                     break;
                 default:break;
             }
@@ -558,19 +573,14 @@ public final class TeamTwoHiveAuto implements RobotController {
                 out.feederPower=0;
                 out.forceFeed=false;
             }
-            // The complete Team Two route is translation-only: shot pose to
-            // Flower, Flower to shot pose, and park never request a turn.
-            out.turnClockwise=0;
             // Keep the intake active for the whole Team Two routine. It only
             // stops when parking (or STOP/error) disables all mechanism output.
-            out.intakePower=running&&state!=State.PARK?1:0;
+            out.intakePower=running&&!parking()?1:0;
             if(state==before&&colorPickupActive()){
                 ColorPickup.steer(s,now,out,collectBlue,collectRed);
                 out=guardMove(out);
             }
-            // Last output gate: no Team Two state is permitted to command a
-            // drivetrain turn, including optional pickup/guard code.
-            out.turnClockwise=0;
+            if(state!=State.PARK_TURN)out.turnClockwise=0;
             lastFeeding=out.feederPower>0;batchFed|=lastFeeding;lastCommandAt=now;
             if(io.stopRequested()){stop();return;}
             io.apply(out);
@@ -578,7 +588,7 @@ public final class TeamTwoHiveAuto implements RobotController {
         catch(RuntimeException e){
             // A transient navigation/camera read fault must not terminate Team
             // Two before its scheduled park. Keep the state, retry on the next
-            // loop, and let the 27-second park override remain in charge.
+            // loop, and let the 26-second park override remain in charge.
             error="";lastFeeding=false;
             message=state==State.PARK?"Parking transient fault; retrying direct parking drive"
                     :"Transient autonomous fault; retrying current Team Two state";

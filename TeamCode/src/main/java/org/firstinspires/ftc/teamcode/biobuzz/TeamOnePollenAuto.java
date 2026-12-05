@@ -125,7 +125,8 @@ public final class TeamOnePollenAuto implements RobotController {
         // The backup's second wall shot is a new shot sequence. Require one
         // fresh authorization there, then keep that authorization for the feed.
         if(next==State.WAIT_FOR_TEAM_TWO_TAG)shootingAlignment.reset();
-        if(next==State.TO_GARDEN)collecting=true;
+        if(next==State.TO_GARDEN)collecting=false;
+        if(next==State.INTAKE_GARDEN)collecting=true;
         if(next==State.POST_SHOT_TAG_WAIT)postShotMissingTagFrame=postShotTagAuthorized=false;
         // The robot shoots with its rear toward the Hive.  When it reaches the
         // Garden, use the measured arrival heading as the intake heading rather
@@ -142,7 +143,7 @@ public final class TeamOnePollenAuto implements RobotController {
         // Every shot runs with the intake OFF, like the opening preload shot. Without calibrated
         // inventory, collecting otherwise stayed on through the return-to-shot retry, and the intake
         // pushed the first ball into the flywheel before it was up to speed (a low first shot).
-        // beginGarden() turns collecting back on after the retry.
+        // Collection resumes on arrival at the Garden, after the transit legs.
         // The opening SHOOTING holds the four preloads; the retry and follow-up loads are unknown.
         if(next==State.SHOOTING||next==State.FOLLOW_UP_SHOOTING){spinAt=Double.NaN;feedElapsed=0;lastFeeding=false;batchEnd.begin(io,next==State.SHOOTING&&!repeatStartShotAfterGarden);collecting=false;}
         if(next==State.PARK||next==State.STOPPED||next==State.ERROR)collecting=false;
@@ -361,11 +362,10 @@ public final class TeamOnePollenAuto implements RobotController {
         // push into an occupied legal parking half without touching the Flower.
         Pose location=field.teamOneStartSidePark[alliance];
         double heading=current.heading;
-        // When the Hive has tipped and the normal route remains at the Garden,
-        // stage two inches closer to the Flower. This shortens the first
-        // sideways move and leaves more margin from the Hive post.
+        // Keep the reverse lane four inches farther from the Hive post.
+        // From the Garden this also shortens the first inward strafe.
         double gapX=!postShotTagAuthorized&&!useTeamTwoFollowUpShot
-                ?(alliance==0?-46:46):(alliance==0?-42:42);
+                ?(alliance==0?-50:50):(alliance==0?-46:46);
         // Use a wider field-side lane so the second strafe reaches the
         // parking corridor instead of leaving the robot too close to Flower.
         // Keep the final lane inside the Flower clearance corridor.  The

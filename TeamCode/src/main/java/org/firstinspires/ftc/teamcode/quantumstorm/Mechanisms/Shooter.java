@@ -18,6 +18,12 @@ public class Shooter {
 
     private final DcMotorEx shooter;
     private double targetRpm;
+    private boolean brakeOnStop;
+
+    public void enableBrakeOnStop() {
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        brakeOnStop = true;
+    }
     private final CRServo feeder;
     private boolean feederPulseActive;
     private final org.firstinspires.ftc.teamcode.biobuzz.FeedCadence cadence=new org.firstinspires.ftc.teamcode.biobuzz.FeedCadence(Constants.SPINDEXER_FEED_PULSE_SEC,Constants.SPINDEXER_SHOT_GAP_SEC);
@@ -163,6 +169,9 @@ public class Shooter {
         targetRpm=0;
         cadence.apply(0,now());
         feederPulseActive=false;
-        SafeShutdown.run(()->shooter.setVelocity(0),()->feeder.setPower(0));
+        SafeShutdown.run(() -> {
+            if (brakeOnStop) shooter.setPower(0);
+            else shooter.setVelocity(0);
+        }, () -> feeder.setPower(0));
     }
 }
