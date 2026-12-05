@@ -1,8 +1,10 @@
 # Latest distance-based shooter
 
-Select **Biobuzz-Quantum Storm Auto Power Control-latest 11/25**. This entry consolidates automatic distance targeting, FTCLib PIDF RPM feedback, battery compensation, relative driver trim and Y rear-hive aiming. It sends `setPower()` in `RUN_WITHOUT_ENCODER` while still reading the encoder. See [PIDF and aiming details](SHOOTER_PIDF_TEST.md).
+Current local integration: one active TeleOp, **Biobuzz-Quantum Storm Tele-Op**; FTC Dashboard is disabled and saved calibration files are not loaded. TeleOp INIT uses **(-59, 21, -90°)**. Team 1/Team 2 autonomous entries remain. See [local integration and controls](LOCAL_INTEGRATION.md).
 
-**Biobuzz-Quantum Storm Tele-Op-old** retains the previous table/SDK `setVelocity()` behavior. The separate **Auto-Shooter-Power** entry has been removed. Autonomous also uses the shared distance target and PIDF/battery power control, using the same editable table; see [autonomous shooter control](AUTONOMOUS_SHOOTER_CONTROL.md).
+Select **Biobuzz-Quantum Storm Tele-Op**. This entry consolidates automatic distance targeting, FTCLib PIDF RPM feedback, battery compensation, relative driver trim and Y rear-hive aiming. It sends `setPower()` in `RUN_WITHOUT_ENCODER` while still reading the encoder. See [PIDF and aiming details](SHOOTER_PIDF_TEST.md).
+
+The unregistered legacy implementation retains the previous table/SDK `setVelocity()` behavior. The separate **Auto-Shooter-Power** entry has been removed. Autonomous also uses the shared distance target and PIDF/battery power control, using the same editable table; see [autonomous shooter control](AUTONOMOUS_SHOOTER_CONTROL.md).
 
 ## Field coordinates and initialization
 
@@ -17,12 +19,12 @@ Coordinates are robot-center positions in inches, with `(0, 0)` at field center 
 
 The hive shares the robot center's quadrant; axis ties select the positive side. This is the nearest of the four symmetric hive centers measured from the robot center. Selection is updated each loop. The code assumes the selected hive is tilted up and ready; it does not detect tilt.
 
-1. Place the robot at a mirrored Team 1 start `(±12.75, ±63.25)`, front facing the Y wall and rear shooter facing into the field.
-2. Press INIT. The default is `(-12.75, -63.25, -90 degrees)`.
-3. Gamepad 1 D-pad LEFT/RIGHT chooses the X sign; DOWN/UP chooses the Y sign. The start heading is -90 degrees at negative Y, +90 degrees at positive Y. Opposite D-pad buttons together leave that axis unchanged.
-4. Keep still while Pinpoint calibrates, then START. Shooter/feed stay OFF during INIT. Drive to other locations after START.
+1. Place the robot at the selected parking reference. Default is **(-59, 21, -90 degrees)**, following PR #53.
+2. Press INIT. Gamepad 1 D-pad LEFT/RIGHT chooses the X sign; DOWN/UP chooses the Y sign. Parking reference magnitudes are 59/21 inches and heading stays -90 degrees.
+3. Keep still while Pinpoint calibrates, then START. Shooter/feed stay OFF during INIT.
+4. Gamepad 1 Y resets X/Y at the known corner `(±59, ±63)` for the selected quadrant and preserves measured heading. It is a physical-reference reset, not automatic localization.
 
-This assigns a known field pose; it cannot discover an arbitrary start. Reinitializing requires returning the robot to the selected reference.
+INIT assigns a known field pose; it cannot discover an arbitrary start or inherit the autonomous pose automatically. Reinitialize only at the selected reference.
 
 ## Distance, table and default calibration
 
@@ -34,9 +36,9 @@ shooterY = y - 5.35 * sin(h)
 distance = hypot(hx - shooterX, hy - shooterY)
 ```
 
-At the default start, the exit is `(-12.75, -57.90)` and the horizontal distance to `(-12.75, -6)` is **51.90 inches**. All mirrored starts have that distance. Pinpoint headings are converted from degrees to radians before this calculation. Distance uses the actual rear exit while turning; when aimed it simplifies to robot-center distance minus 5.35 inches.
+At the original wall-shot reference `(-12.75, -63.25, -90 degrees)`, the exit is `(-12.75, -57.90)` and the horizontal distance to `(-12.75, -6)` is **51.90 inches**. Its mirrored wall-shot references have that distance. At the current TeleOp parking start `(-59, 21, -90 degrees)`, distance is **50.53 inches**; both it and the original wall shot fall in the 50–55-inch 0.495 plateau. Pinpoint headings are converted from degrees to radians before this calculation. Distance uses the actual rear exit while turning; when aimed it simplifies to robot-center distance minus 5.35 inches.
 
-The latest TeleOp and autonomous share the live [FTC Dashboard table](DASHBOARD_SHOOTER_TABLE.md): eleven RPM multiplier entries from **30 through 80 inches in 5-inch steps**. FTCLib cubic interpolation passes through every entered point and provides a continuous slope between points. Distances outside the range clamp to the nearest endpoint; no extrapolation is used.
+The latest TeleOp and autonomous share the compiled table in `Dashboard/ShooterRpmTable.java`: eleven RPM multiplier entries from **30 through 80 inches in 5-inch steps**. FTCLib cubic interpolation passes through every entered point and provides a continuous slope between points. Distances outside the range clamp to the nearest endpoint; no extrapolation is used.
 
 ```
 baseMultiplier = cubicTable(distance)
@@ -44,9 +46,9 @@ finalMultiplier = clamp(baseMultiplier + driverTrim, 0, 1)
 targetRPM = 6000 * finalMultiplier
 ```
 
-The table is authoritative: there is no hidden reference bias or autonomous RPM offset. Initial 50/55-inch entries are both **0.495**, so the initial TeleOp 51.90-inch and autonomous 51.55-inch starts request 2970 RPM. Editing those values changes the starting target too. The remaining defaults are sampled from the previous calibrated curve, not newly measured shots. Our fixed hood remains approximately 70 degrees; physical calibration is still required.
+The table is authoritative: there is no hidden reference bias or autonomous RPM offset. Initial 50/55-inch entries are both **0.495**, so the initial TeleOp 51.90-inch and autonomous 51.55-inch starts request 2970 RPM. Changing those source values and rebuilding changes the starting target too. The remaining defaults are sampled from the previous calibrated curve, not newly measured shots. Our fixed hood remains approximately 70 degrees; physical calibration is still required.
 
-The old TeleOp retains the legacy 24/30/40/47/50/60/70/80-inch RPM table and 24.1–79.9-inch clamps. That table originated in Stealth Robotics' [ShotCalculator.java at commit 7259c01](https://github.com/Stealth-Robotics/AutonomousPrime2026/blob/7259c012a7725d9c79e0abc5648350a549c068e2/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/ShotCalculator.java), with subsequent team changes. The root `LICENSE` retains its FIRST notice.
+The unregistered legacy implementation retains the legacy 24/30/40/47/50/60/70/80-inch RPM table and 24.1–79.9-inch clamps. That table originated in Stealth Robotics' [ShotCalculator.java at commit 7259c01](https://github.com/Stealth-Robotics/AutonomousPrime2026/blob/7259c012a7725d9c79e0abc5648350a549c068e2/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/util/ShotCalculator.java), with subsequent team changes. The root `LICENSE` retains its FIRST notice.
 
 ## Controls and compensation
 

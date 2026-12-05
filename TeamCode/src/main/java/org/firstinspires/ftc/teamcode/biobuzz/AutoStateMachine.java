@@ -382,7 +382,6 @@ public final class AutoStateMachine implements RobotController {
         if(!running||state==State.ERROR||state!=before)out=new Outputs();
         // Start intake while approaching a pickup spot, before the chassis pushes the balls away.
         if(running&&state==State.MOVING&&(afterMove==State.INTAKE||afterMove==State.EXTRA_PICKUP)&&sensors.ballCount<4&&sensors.pose.distance(destination)<24){out.intakePower=1;out.pipeline=1;}
-        if(running&&state==State.MOVING&&afterMove==State.SHOOTING){out.shooterPower=shooter.command(currentPose,power);if(Double.isNaN(shooterAt))shooterAt=now;}
         // Preserve state timers and chassis motion; never energize a mechanism in a dry run.
         if(movementOnly){out.shooterPower=out.feederPower=out.intakePower=0;out.pipeline=0;}
         if(io.stopRequested()){stop();return;}

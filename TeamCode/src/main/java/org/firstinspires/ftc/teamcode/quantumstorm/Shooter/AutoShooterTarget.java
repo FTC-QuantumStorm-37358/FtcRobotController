@@ -27,9 +27,14 @@ public final class AutoShooterTarget {
     }
 
     public void reset() {
+        clearPose();
+        trimSteps = 0;
+    }
+
+    /** Explicit coordinate reset invalidates old geometry without discarding driver trim. */
+    public void clearPose() {
         solution = null;
         holdingDistance = false;
-        trimSteps = 0;
     }
 
     /** Hold the last usable shooter distance through bad reads; never invent an initial pose. */

@@ -23,6 +23,7 @@ public final class ShooterPowerChecks {
         int[] reads = {0}, voltageReads = {0}, powerCalls = {0};
         boolean[] readThrows = {false};
         DcMotor.RunMode[] mode = {null};
+        DcMotor.ZeroPowerBehavior[] zeroBehavior = {null};
         MotorConfigurationType originalType = new MotorConfigurationType();
         originalType.setTicksPerRev(2786);
         originalType.setGearing(99.5);
@@ -41,7 +42,8 @@ public final class ShooterPowerChecks {
                             reads[0]++;
                             if (readThrows[0]) throw new IllegalStateException("Disconnected encoder");
                             return rpm[0] * 6;
-                        case "setDirection": case "setZeroPowerBehavior": return null;
+                        case "setZeroPowerBehavior": zeroBehavior[0]=(DcMotor.ZeroPowerBehavior)values[0]; return null;
+                        case "setDirection": return null;
                         default: throw new AssertionError("Unexpected motor call " + method.getName());
                     }
                 });
@@ -57,6 +59,8 @@ public final class ShooterPowerChecks {
         near(motorType[0].getTicksPerRev(), 28, "Shooter encoder corrected to 28 counts/rev");
         check(motorType[0] != originalType && originalType.getTicksPerRev() == 2786, "Other profiles unchanged");
         near(power[0], 0, "INIT stops flywheel"); near(feedPower[0], 0, "INIT stops feeder");
+        shooter.enableBrakeOnStop();
+        check(zeroBehavior[0] == DcMotor.ZeroPowerBehavior.BRAKE, "Team One brake behavior configured");
         shooter.spinUp();
         near(shooter.getTargetRpm(), 2970, "Default spin-up is 0.495 / 2970 RPM");
         near(shooter.getMeasuredRpm(), 2970, "Readback converts degrees/sec to RPM");
@@ -80,6 +84,7 @@ public final class ShooterPowerChecks {
         check(feedPower[0] > 0 && shooter.isFeederPulseActive(), "Authorized healthy shot feeds");
         volts[0] = Double.NaN;
         check(!shooter.apply(.495, 1), "Invalid battery reported to adapter");
+        check(zeroBehavior[0] == DcMotor.ZeroPowerBehavior.BRAKE, "PIDF fault preserves brake mode");
         near(power[0], 0, "Battery fault stops flywheel"); near(feedPower[0], 0, "Battery fault suppresses feed");
         check(!shooter.isFeederPulseActive(), "Fault is not recorded as a real feed pulse");
         shooter.feed(); near(feedPower[0], 0, "Feed helper cannot bypass fault");
@@ -98,6 +103,8 @@ public final class ShooterPowerChecks {
         catch (IllegalStateException expected) { }
         near(power[0], 0, "Sensor exception attempts motor stop"); near(feedPower[0], 0, "Sensor exception attempts feed stop");
         readThrows[0] = false;
+        shooter.enableBrakeOnStop();
+        check(zeroBehavior[0] == DcMotor.ZeroPowerBehavior.BRAKE, "Team One brake behavior configured");
         shooter.spinUp();
         int beforeStopReads = reads[0];
         shooter.stop(); shooter.feed();

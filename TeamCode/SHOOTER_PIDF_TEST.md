@@ -1,8 +1,10 @@
 # Latest shooter power control
 
-Driver Station entry: **Biobuzz-Quantum Storm Auto Power Control-latest 11/25**.
+Current local integration: one active TeleOp, **Biobuzz-Quantum Storm Tele-Op**; FTC Dashboard is disabled and saved calibration files are not loaded. TeleOp INIT uses **(-59, 21, -90°)**. Team 1/Team 2 autonomous entries remain. See [local integration and controls](LOCAL_INTEGRATION.md).
 
-This TeleOp combines location-based targeting with **FTCLib 2.1.1 `PIDFController`**, encoder RPM feedback, battery-compensated `setPower()`, and gamepad 2 Y rear-hive aiming. The previous standard TeleOp remains available as **Biobuzz-Quantum Storm Tele-Op-old** with its existing table/SDK velocity behavior. The redundant Auto-Shooter-Power entry is removed. Autonomous preselects the latest entry and now shares its distance-target/PIDF/battery approach; see [autonomous reference and behavior](AUTONOMOUS_SHOOTER_CONTROL.md).
+Driver Station entry: **Biobuzz-Quantum Storm Tele-Op**.
+
+This TeleOp combines location-based targeting with **FTCLib 2.1.1 `PIDFController`**, encoder RPM feedback, battery-compensated `setPower()`, and gamepad 2 Y rear-hive aiming. The legacy table/SDK velocity implementation is kept in source but is not registered in the Driver Station. The redundant Auto-Shooter-Power entry is removed. Autonomous preselects the latest entry and now shares its distance-target/PIDF/battery approach; see [autonomous reference and behavior](AUTONOMOUS_SHOOTER_CONTROL.md).
 
 The latest entry uses its own Pinpoint sample for both aiming and shooter targeting, once per loop. Its A-button/readiness gate uses that same distance solution, rather than the old superclass's uninitialized odometry. After one accepted pose, invalid odometry holds the last valid shooter distance until a fresh pose returns. PIDF/battery compensation and driver trim keep running; odometry recovery does not require another A press. Auto-aim still requires fresh valid odometry and cancels on a dropout. Before any valid pose, shooting is blocked. PIDF motor/voltage faults still stop shooter/feed and require a fresh A press after recovery.
 
@@ -17,9 +19,9 @@ The latest entry uses its own Pinpoint sample for both aiming and shooter target
 
 ## Field setup and rear-hive aiming
 
-This entry requires `odometry_1` (goBILDA Pinpoint). Its origin is field center and X/Y are in inches. Before INIT, place the robot at one of the mirrored Team 1 starting references `(±12.75, ±63.25)`, front facing the Y wall and rear shooter facing into the field. Default is `(-12.75, -63.25, -90 degrees)`.
+This entry requires `odometry_1` (goBILDA Pinpoint). Its origin is field center and X/Y are in inches. Before INIT, place the robot at the selected PR #53 parking reference: default **(-59, 21, -90 degrees)**. During INIT, gamepad 1 D-pad LEFT/RIGHT selects X sign and DOWN/UP selects Y sign; heading stays -90 degrees. Check the displayed pose and keep still during calibration. This assigns a known pose, not arbitrary localization or automatic pose transfer from autonomous.
 
-During INIT, gamepad 1 D-pad LEFT/RIGHT selects the negative/positive X starting reference, and DOWN/UP selects negative/positive Y. Heading is -90 degrees at negative Y and +90 at positive Y. Check the displayed pose, keep the robot still during Pinpoint calibration, then START. This assigns a known absolute field pose; it does not locate an arbitrarily placed robot or inherit the prior autonomous pose. Drive to your test location after START.
+Gamepad 1 Y resets X/Y at the selected parking corner `(±59, ±63)` while preserving heading. Hold the gamepad 1 left-stick button to capture and hold the current pose; position corrections pause on invalid odometry. Gamepad 2 Y retains rear-hive aiming. See [local controls](LOCAL_INTEGRATION.md).
 
 The shared Pinpoint pod offsets use the measured 17.5-inch robot length and a centered shooter. Looking toward the intake, the forward-measuring pod is 6 inches right of the centerline, so `PINPOINT_X_POD_OFFSET_MM = -152.4`. The sideways-measuring pod is 1 inch from the rear edge, or 7.75 inches behind center, so `PINPOINT_Y_POD_OFFSET_MM = -196.85`. Its 4-inch displacement to the left does not enter the Y offset: Pinpoint needs each wheel's perpendicular distance from the tracking center. Measure at the wheel's ground contact point.
 

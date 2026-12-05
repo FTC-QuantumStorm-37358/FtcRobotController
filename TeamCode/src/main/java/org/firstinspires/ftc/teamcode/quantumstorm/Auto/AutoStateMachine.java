@@ -90,6 +90,7 @@ public final class AutoStateMachine implements AutoCloseable {
         odometry=new PinpointOdometry(opMode.hardwareMap,new Pose2D(DistanceUnit.INCH,start.x,start.y,AngleUnit.RADIANS,start.heading));
         initStage("Initializing shooter and intake; OFF until START");
         shooter=new Shooter(opMode.hardwareMap);intake=new Intake(opMode.hardwareMap);
+        if (selectedRoutine == Routine.TEAM_ONE && !teamOneBackup) shooter.enableBrakeOnStop();
         initStage("Initializing flower_servo: arm LIFTS now");
         flowerIntake=new FlowerIntake(opMode.hardwareMap);flowerIntake.lift();
         field.upperTagHeight=selectedRoutine==Routine.TEAM_TWO?Constants.TEAM_TWO_UPPER_TAG_HEIGHT_IN:Constants.TEAM_ONE_UPPER_TAG_HEIGHT_IN;
@@ -155,7 +156,8 @@ public final class AutoStateMachine implements AutoCloseable {
                 stopped=false;
                 drive.drive(o.forward*Constants.AUTO_FORWARD_POWER_SIGN,o.strafeRight,o.turnClockwise);
                 double matchTime=clock.seconds();
-                if(!shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed)){
+                if(shooterMultiplier==0)shooter.stop();
+                else if(!shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed)){
                     debugOutputs.shooterPower=debugOutputs.feederPower=0;
                 }
                 if(o.feederPower>0){
@@ -211,39 +213,15 @@ public final class AutoStateMachine implements AutoCloseable {
             // Team 1 begins at a taped, fixed preload-shot pose. A missing tx
             // must not prevent its opening four-pollen feed. The backup still
             // uses AprilTag aim at the second, Team Two wall-shot position.
-            one.aimForShooting=teamOneBackup;
+            one.aimForShooting=false;
             one.colorPickupEnabled=true;
             // Keep the incoming Limelight options available, but disabled for
             // the established taped autonomous route until they are tuned.
             one.gardenYellowWindowEnabled=false;
             one.translationPowerMultiplier=1;
-            one.useTeamTwoFollowUpShot=teamOneBackup;
+            one.useTeamTwoFollowUpShot=false;
+            one.backupFallbackToTeamTwoShot=teamOneBackup;
             one.gardenPassLimit=teamOneBackup?2:0;
-            // The contingency route crosses to the opposite wall after Garden.
-            // Keep enough time for four paced shots while reserving its nearby
-            // Team Two parking half before the fixed 26-second park cutoff.
-            if(teamOneBackup){
-                one.spinUpSeconds=.60;
-                // Four pollen need at least four paced index advances.  Keep a
-                // full paced feed window before either Garden departure
-                // or the follow-up-shot park transition.
-                one.feedSeconds=6.0;
-                // Two longer measured strokes sweep farther into the Garden,
-                // then the backup immediately starts its Team Two shot route.
-                one.gardenTransitPower=.70;
-                one.gardenRepositionPower=.60;
-                one.gardenAdvancePower=.60;
-                // Both Backup passes reach fully into the Garden before the
-                // back/right reset and Team Two shot transfer. The time value
-                // is only the stale-odometry fallback for the same full stroke.
-                one.gardenPassDistanceInches=20.0;
-                one.gardenFirstPassSeconds=2.50;
-                one.gardenRepositionSeconds=.18;
-                // Use the same Garden staging distance as normal Team 1.
-                // The previous six-inch stop made the initial backward leg
-                // too long and let the following sideways move clip the Hive.
-                one.gardenStagingOffsetInches=18.0;
-            }
             routine=one;
         }else if(selectedRoutine==Routine.TEAM_TWO){
             TeamTwoHiveAuto two=new TeamTwoHiveAuto(io,field);

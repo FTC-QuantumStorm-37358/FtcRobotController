@@ -14,8 +14,7 @@ public class Constants {
     // Autonomous preselectTeleOp must match the TeleOp name exactly
     // =========================================================
 
-    public final static String TELEOP_NAME = "Biobuzz-Quantum Storm Auto Power Control-latest 11/25";
-    public final static String OLD_TELEOP_NAME = "Biobuzz-Quantum Storm Tele-Op-old";
+    public final static String TELEOP_NAME = "Biobuzz-Quantum Storm Tele-Op";
 
     // =========================================================
     // DEVICE NAMES
@@ -95,8 +94,8 @@ public class Constants {
     // The last 6 inches of each leg stay at the usual 0.90; all other Garden trips are unchanged. Range (0, 1].
     public final static double AUTO_GARDEN_RETRY_TRANSIT_POWER = 0.8;
     // Team One normal parking: signed final-reverse adjustment in inches.
-    // Positive ends earlier; negative drives farther. -8 in is about 20 cm farther.
-    public final static double AUTO_PARK_STOP_EARLIER_IN = -8.0;
+    // Positive ends earlier; negative drives farther. Zero uses the nominal target.
+    public final static double AUTO_PARK_STOP_EARLIER_IN = -3.0;
 
     // Shared latest TeleOp/autonomous FTCLib gains, output in motor-power units.
     // kF multiplies target RPM; bounded integral removes the observed persistent speed shortfall.
@@ -335,9 +334,9 @@ public class Constants {
     /** Team 1 keeps feeding longer so all four preloads can clear before Garden travel. */
     public final static double AUTO_TEAM_ONE_FEED_TIME_SEC = 8;
     /** Final portion of the opening preload shot that may feed without waiting for readiness. */
-    public final static double AUTO_FORCE_FEED_LAST_SEC = 1.5;
+    public final static double AUTO_FORCE_FEED_LAST_SEC = 2;
     /** Longer final-feed reserve for Team 1's AprilTag-authorized retry shot. */
-    public final static double AUTO_TEAM_ONE_RETRY_FORCE_FEED_LAST_SEC = 2.5;
+    public final static double AUTO_TEAM_ONE_RETRY_FORCE_FEED_LAST_SEC = 3;
     /** Match Team 1's longer feed window so all four preloads can clear. */
     public final static double AUTO_TEAM_TWO_FEED_TIME_SEC = AUTO_TEAM_ONE_FEED_TIME_SEC;
     public final static double AUTO_AIM_TOLERANCE_DEG = 2.0;       // AprilTag tx within this = aligned

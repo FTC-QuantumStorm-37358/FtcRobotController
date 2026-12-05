@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.biobuzz;
 /** Non-blocking indexer pulse and mandatory OFF gap. Not a ball/shot counter.
  * Call on every loop, including zero demand. Reverse unjamming remains immediate. */
 public final class FeedCadence {
-    public static final double PULSE_SECONDS=.18, GAP_SECONDS=.35;
+    public static final double PULSE_SECONDS=.20, GAP_SECONDS=.30;
     private final double pulseSeconds,gapSeconds;
     private double until=Double.NEGATIVE_INFINITY,readyAt=Double.NEGATIVE_INFINITY,last=Double.NEGATIVE_INFINITY;
     private boolean feeding;

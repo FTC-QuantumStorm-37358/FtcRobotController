@@ -21,6 +21,11 @@ public class Shooter {
     private final DcMotorEx shooter;
     private double targetRpm;
     private final ShooterPidfControl control;
+
+    /** With RUN_WITHOUT_ENCODER, setPower(0) honors this brake mode. */
+    public void enableBrakeOnStop() {
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+    }
     private final CRServo feeder;
     private boolean feederPulseActive;
     private final org.firstinspires.ftc.teamcode.biobuzz.FeedCadence cadence=new org.firstinspires.ftc.teamcode.biobuzz.FeedCadence(Constants.SPINDEXER_FEED_PULSE_SEC,Constants.SPINDEXER_SHOT_GAP_SEC);

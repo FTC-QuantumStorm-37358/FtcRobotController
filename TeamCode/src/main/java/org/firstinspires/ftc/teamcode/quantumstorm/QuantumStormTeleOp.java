@@ -2,15 +2,17 @@ package org.firstinspires.ftc.teamcode.quantumstorm;
 
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.MecanumDrive;
+import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.RearHiveAim;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.FlowerIntake;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.ShooterVelocityControl;
+import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.LockedPositionController;
+import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.ParkCornerRelocalizer;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.SpindexerControls;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
@@ -19,7 +21,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
-@TeleOp(name = Constants.OLD_TELEOP_NAME, group = "Quantum Storm")
+// Shared control implementation; only QuantumStormShooterPidfTeleOp is registered.
 public class QuantumStormTeleOp extends LinearOpMode {
 
     // Drive chain
@@ -67,15 +69,46 @@ public class QuantumStormTeleOp extends LinearOpMode {
     // Standard TeleOp uses the same rear-shooter distance/RPM table as autonomous.
     private final TableShooterCalibration distanceShooter=new TableShooterCalibration();
     private PinpointOdometry shooterOdometry;
-    private Quadrant shooterStart=Quadrant.SOUTHWEST;
+    private LockedPositionController lockedPosition;
+    private final RearHiveAim rearHiveAim = new RearHiveAim();
+    private boolean previousAimY;
+    private ParkCornerRelocalizer parkCornerRelocalizer;
+    // TeleOp begins immediately after autonomous.  Initialize Pinpoint at the
+    // same Team One parking target that autonomous uses, not at the pre-load
+    // shot pose.  Driving back to the Hive then naturally returns to the
+    // identical X/Y values used by Team One autonomous.
+    private Quadrant shooterStart=Quadrant.NORTHWEST;
     private Solution distanceShot;
 
     protected void initializeShooterTarget() {
         shooterOdometry=new PinpointOdometry(hardwareMap,shooterStartPose());
     }
     private Pose2D shooterStartPose(){
-        return new Pose2D(DistanceUnit.INCH,shooterStart.startX,shooterStart.startY,
-                AngleUnit.DEGREES,shooterStart.startHeadingDegrees);
+        return autonomousParkingPose(shooterStart);
+    }
+    /**
+     * Exact symmetric equivalent of FieldLayout.teamOneStartSidePark. TeleOp
+     * starts here because it follows autonomous immediately.
+     */
+    protected Pose2D autonomousParkingPose(Quadrant reference){
+        double x=Math.copySign(59.0,reference.startX);
+        double y=Math.copySign(21.0,reference.startY);
+        // Team One does not intentionally turn after the -90 degree shot
+        // heading before TeleOp begins, so initialize the Pinpoint IMU in that
+        // same chassis frame rather than using the parking waypoint heading.
+        return new Pose2D(DistanceUnit.INCH,x,y,AngleUnit.DEGREES,-90);
+    }
+    /**
+     * Known corner nearest the Team One parking half. Drivers use this after
+     * autonomous as a physical reference point, rather than needing to stop
+     * at the exact final autonomous parking coordinate.
+     */
+    protected Pose2D relocalizationCornerPose(){
+        Quadrant reference=driverStartQuadrant();
+        double x=Math.copySign(59.0,reference.startX);
+        double y=Math.copySign(63.0,reference.startY);
+        double headingDegrees=reference.startY<0?180:0;
+        return new Pose2D(DistanceUnit.INCH,x,y,AngleUnit.DEGREES,headingDegrees);
     }
     protected void waitForDriverStart() {
         while(!isStarted()&&!isStopRequested()){
@@ -86,7 +119,7 @@ public class QuantumStormTeleOp extends LinearOpMode {
             if(selected!=shooterStart){shooterStart=selected;shooterOdometry.setPose(shooterStartPose());}
             updateShooterTarget(0);
             telemetry.addLine("INIT: D-pad LEFT/RIGHT selects field X; DOWN/UP selects field Y.");
-            telemetry.addData("Shooter start reference",shooterStart);
+            telemetry.addData("TeleOp parking reference",shooterStart);
             telemetry.addLine("Keep the robot still while Pinpoint initializes. Shooter and feeder stay OFF.");
             addShooterTargetTelemetry();telemetry.update();idle();
         }
@@ -121,10 +154,51 @@ public class QuantumStormTeleOp extends LinearOpMode {
         return currentSetting;
     }
     protected boolean feederRequiresShooterRunning() { return true; }
-    protected boolean feedingAllowed() { return true; }
+    protected boolean feedingAllowed() { return !rearHiveAim.controlsDriveThisLoop(); }
     protected boolean shooterStartAllowed() { return true; }
     protected void updateDriverAssistance(boolean freshShooterA) { }
+    protected PinpointOdometry driverOdometry() { return shooterOdometry; }
+    protected Quadrant driverStartQuadrant() { return shooterStart; }
+    protected boolean useBaseRearHiveAim() { return true; }
+    protected void onDriverPoseReset() { }
+    private void updateRelocalization() {
+        if(parkCornerRelocalizer.update(gamepad1,driverOdometry(),relocalizationCornerPose())
+                == ParkCornerRelocalizer.Result.CORNER_RESET) {
+            lockedPosition.clear();
+            rearHiveAim.update(0,0,0,false,getRuntime(),false,true);
+            onDriverPoseReset();
+        }
+    }
     protected void driveRobot(MecanumDrive drive) {
+        PinpointOdometry shooterOdometry=driverOdometry();
+        boolean freshAimY = gamepad2.y && !previousAimY;
+        previousAimY = gamepad2.y;
+        if (useBaseRearHiveAim() && shooterOdometry != null) {
+            boolean manualOverride = Math.max(Math.abs(gamepad1.left_stick_y),
+                    Math.max(Math.abs(gamepad1.left_stick_x), Math.abs(gamepad1.right_stick_x)))
+                    > RearHiveAim.MANUAL_OVERRIDE_DEADBAND;
+            boolean cancelAim = manualOverride || gamepad1.left_stick_button || gamepad1.y || gamepad2.b || gamepad2.start;
+            rearHiveAim.update(shooterOdometry.getX(), shooterOdometry.getY(), shooterOdometry.getHeading(),
+                    shooterOdometry.isValid(), getRuntime(), freshAimY, cancelAim);
+            if (!cancelAim && rearHiveAim.controlsDriveThisLoop()) {
+                drive.drive(0, 0, rearHiveAim.getTurnPower());
+                return;
+            }
+        }
+        // Hold the left-stick button to capture and defend the current
+        // Pinpoint pose. Releasing it immediately returns full drive control.
+        // Keep the hold engaged from the last stored pose even during a
+        // temporary unavailable Pinpoint sample. It immediately resumes
+        // active correction when fresh odometry returns.
+        if(lockedPosition!=null&&shooterOdometry!=null&&shooterOdometry.getPose()!=null){
+            LockedPositionController.Command hold=lockedPosition.update(
+                    gamepad1.left_stick_button,shooterOdometry.isValid(),shooterOdometry.getX(),shooterOdometry.getY(),
+                    Math.toRadians(shooterOdometry.getHeading()),getRuntime());
+            if(hold!=null){
+                drive.drive(hold.forward*Constants.AUTO_FORWARD_POWER_SIGN,hold.strafeRight,hold.turnClockwise);
+                return;
+            }
+        }
         // This robot's tested forward/backward convention is inverted; strafe/turn retain their signs.
         drive.drive(gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
     }
@@ -205,6 +279,8 @@ public class QuantumStormTeleOp extends LinearOpMode {
 
         try {
             initializeShooterTarget();
+            lockedPosition=new LockedPositionController();
+            parkCornerRelocalizer=new ParkCornerRelocalizer();
             runDriverControls();
         } finally {
             stopAll();
@@ -227,6 +303,8 @@ public class QuantumStormTeleOp extends LinearOpMode {
         telemetry.addLine("Hold BACK + tap A = Intake Reverse ON (release START)");
         telemetry.addLine("START + A = Assign gamepad 1; no intake direction command");
         telemetry.addLine("X = Flower Intake toggle DROP / UP");
+        telemetry.addLine("Hold Left-Stick Button = Lock current position against pushes");
+        telemetry.addLine("Y = reset X/Y at the selected parking-corner reference");
 
         telemetry.addLine("");
 
@@ -254,6 +332,8 @@ public class QuantumStormTeleOp extends LinearOpMode {
         previousFlowerX = gamepad1.x;
         previousLeftBumper = gamepad2.left_bumper;
         previousLeftTrigger = gamepad2.left_trigger > Constants.TRIGGER_THRESHOLD;
+        previousAimY = gamepad2.y;
+        parkCornerRelocalizer.prime(gamepad1);
 
 
         // =========================================================
@@ -262,6 +342,7 @@ public class QuantumStormTeleOp extends LinearOpMode {
 
         while (opModeIsActive()) {
 
+            updateRelocalization();
             updateDriverAssistance(!gamepad2.start && gamepad2.a && !previousGamepad2A);
             shooterSetting = updateShooterTarget(shooterSetting);
             boolean targetReady = shooterTargetReady();
@@ -387,6 +468,14 @@ public class QuantumStormTeleOp extends LinearOpMode {
             telemetry.addLine("=== DRIVER 1 ===");
 
             drive.addTelemetry(telemetry);
+            PinpointOdometry shooterOdometry=driverOdometry();
+            if (useBaseRearHiveAim() && shooterOdometry != null) telemetry.addData("Hive alignment (G2 Y)", rearHiveAim.getState());
+            telemetry.addData("Position lock",lockedPosition!=null&&lockedPosition.isLocked()?"HOLDING captured pose":"OFF (hold left-stick button)");
+            if(parkCornerRelocalizer!=null)telemetry.addData("Park re-localize",parkCornerRelocalizer.status());
+            if(shooterOdometry!=null&&shooterOdometry.isValid()){
+                telemetry.addData("Current location","X %.1f, Y %.1f in, heading %.1f deg",
+                        shooterOdometry.getX(),shooterOdometry.getY(),shooterOdometry.getHeading());
+            }else telemetry.addData("Current location","Pinpoint unavailable");
 
 
             if (intakeState == 1) {

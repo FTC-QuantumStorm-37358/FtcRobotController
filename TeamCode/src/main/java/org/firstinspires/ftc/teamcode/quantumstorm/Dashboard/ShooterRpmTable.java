@@ -1,9 +1,6 @@
 package org.firstinspires.ftc.teamcode.quantumstorm.Dashboard;
 
-import com.acmerobotics.dashboard.config.Config;
-
-/** Dashboard ratios are target RPM / 6000, not motor power. Saved edits survive app restarts. */
-@Config
+/** Compiled ratios are target RPM / 6000, not motor power. Dashboard is disabled. */
 public final class ShooterRpmTable {
     // Seeded from the previous curve, not new measurements. The 50/55 plateau keeps the .495 start.
     public static volatile double RATIO_30_IN = 0.511137989;

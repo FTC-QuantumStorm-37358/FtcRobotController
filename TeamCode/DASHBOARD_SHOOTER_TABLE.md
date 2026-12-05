@@ -1,4 +1,8 @@
-# Live shooter calibration with FTC Dashboard
+# Shooter table: Dashboard disabled in the local integration
+
+**Current behavior:** FTC Dashboard is disabled. The app uses compiled ratios from `Dashboard/ShooterRpmTable.java`; it does not load or save `/sdcard/FIRST/settings/shooter-rpm-table.json`, start a Dashboard server, or mirror telemetry to Dashboard. Existing saved files are left untouched. Change ratios in source and rebuild. The original 50/55-inch entries remain 0.495.
+
+The instructions below describe the earlier PR #50 implementation and are retained as reference only; they do not apply to this local build. See [current controls and integration](LOCAL_INTEGRATION.md).
 
 The latest TeleOp (**Biobuzz-Quantum Storm Auto Power Control-latest 11/25**) and autonomous use one editable distance table. **Tele-Op-old** keeps its legacy table/SDK velocity behavior. FTC Dashboard 0.6.0 supplies the browser interface; FTCLib 2.1.1 supplies interpolation and PIDF.
 

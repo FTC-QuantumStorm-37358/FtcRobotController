@@ -1,8 +1,10 @@
 # Standalone BIOBUZZ robot control
 
-The default **Biobuzz-Quantum Storm Auto Power Control-latest 11/25** combines distance-based RPM targeting, FTCLib PIDF feedback, battery compensation and rear-hive aiming. The default-location multiplier is 0.495 (2970 RPM); Back+LB/LT adds relative +/-0.005 trim. **Biobuzz-Quantum Storm Tele-Op-old** preserves the previous controller. See [distance calibration and controls](AUTO_SHOOTER_CALIBRATION.md) and [PIDF, field setup and aiming](SHOOTER_PIDF_TEST.md).
+Current local integration: one active TeleOp, **Biobuzz-Quantum Storm Tele-Op**; FTC Dashboard is disabled and saved calibration files are not loaded. TeleOp INIT uses **(-59, 21, -90°)**. Team 1/Team 2 autonomous entries remain. See [local integration and controls](LOCAL_INTEGRATION.md).
 
-The robot app builds entirely from TeamCode. SDK-free controllers, field geometry, navigation and sensor/output contracts are in `src/main/java/org/firstinspires/ftc/teamcode/biobuzz/`; the `ftc/` subpackage contains SDK adapters. Only **Biobuzz-Team 1 Auto** and **Biobuzz-Team 2 Auto** are enabled under `quantumstorm/Auto/`; the default two-driver TeleOp is **Biobuzz-Quantum Storm Auto Power Control-latest 11/25** (`Constants.TELEOP_NAME`, which both autos preselect). No simulator directory, browser or laptop connection is required to build or run the robot app.
+The default **Biobuzz-Quantum Storm Tele-Op** combines distance-based RPM targeting, FTCLib PIDF feedback, battery compensation and rear-hive aiming. The default-location multiplier is 0.495 (2970 RPM); Back+LB/LT adds relative +/-0.005 trim. **Biobuzz-Quantum Storm Tele-Op-old** preserves the previous controller. See [distance calibration and controls](AUTO_SHOOTER_CALIBRATION.md) and [PIDF, field setup and aiming](SHOOTER_PIDF_TEST.md).
+
+The robot app builds entirely from TeamCode. SDK-free controllers, field geometry, navigation and sensor/output contracts are in `src/main/java/org/firstinspires/ftc/teamcode/biobuzz/`; the `ftc/` subpackage contains SDK adapters. Only **Biobuzz-Team 1 Auto** and **Biobuzz-Team 2 Auto** are enabled under `quantumstorm/Auto/`; the default two-driver TeleOp is **Biobuzz-Quantum Storm Tele-Op** (`Constants.TELEOP_NAME`, which both autos preselect). No simulator directory, browser or laptop connection is required to build or run the robot app.
 
 ## Two modes, no alliance setup
 
@@ -26,7 +28,7 @@ The Flower trigger is deliberate contact: at its clearance pose, Team Two applie
 
 ## TeleOp shooter controls
 
-Select **Biobuzz-Quantum Storm Auto Power Control-latest 11/25**. The shooter target follows distance to the hive in the robot's quadrant, using the actual rear ball-exit position. At the default start `(-12.75, -63.25, -90 degrees)`, the horizontal shooter-to-hive distance is **51.9 inches**, and the base target is **0.495 × 6000 = 2970 RPM**. The previous **Biobuzz-Quantum Storm Tele-Op-old** retains its table/SDK velocity controller. The redundant Auto-Shooter-Power entry is removed.
+Select **Biobuzz-Quantum Storm Tele-Op**. The shooter target follows distance to the hive in the robot's quadrant, using the actual rear ball-exit position. At the default start `(-12.75, -63.25, -90 degrees)`, the horizontal shooter-to-hive distance is **51.9 inches**, and the base target is **0.495 × 6000 = 2970 RPM**. The previous The unregistered legacy implementation retains its table/SDK velocity controller. The redundant Auto-Shooter-Power entry is removed.
 
 The latest entry reads encoder RPM, calculates FTCLib PIDF output (including bounded integral correction), multiplies by **12 / battery voltage**, and sends bounded `setPower()` in `RUN_WITHOUT_ENCODER`. Encoder readings remain active. The motor is goBILDA **5203-2402-0001, 1:1, 6000 RPM, 28 counts/revolution**. Keep its power and encoder on **Control Hub port 1**, configured as `shooter`. The shooter-specific motor profile corrects the SDK generic gearbox scale; other motors are unchanged.
 
@@ -72,7 +74,7 @@ Corrected initial raised clusters are Red 34-37 and Blue 42-45. After the partne
 
 ## Spindexer and TeleOp
 
-Select **Biobuzz-Quantum Storm Auto Power Control-latest 11/25** for the controls below.
+Select **Biobuzz-Quantum Storm Tele-Op** for the controls below.
 
 | Gamepad 1 control | Assignment |
 | --- | --- |

@@ -186,11 +186,11 @@ public final class ShooterFeedGateChecks {
         check(stuckNoForce[0] == 3, "Without forcing, a flywheel stuck outside the band launches only three in 6 s");
         check(stuckForce[0] == 4 && stuckForce[2] < Constants.AUTO_TEAM_ONE_FEED_TIME_SEC,
                 "Forcing the last " + force + " s launches the fourth preload inside 6 s (got " + (int) stuckForce[0] + ")");
-        // When the flywheel recovers normally, forcing never changes when the fourth ball leaves.
+        // PR #53 starts forcing earlier; it may advance the fourth launch, but must not delay it.
         for (double[] m : new double[][]{{250, .5}, {200, 1.0}}) {
             double[] off = preloadWindow(6, m[0], m[1], 0), forced = preloadWindow(6, m[0], m[1], force);
-            check(off[0] == 4 && forced[0] == 4 && Math.abs(off[2] - forced[2]) < 1e-9,
-                    "Normal recovery (dip " + m[0] + ", " + m[1] + " s): forcing must not change the fourth launch");
+            check(off[0] == 4 && forced[0] == 4 && forced[2] <= off[2] + 1e-9,
+                    "Normal recovery (dip " + m[0] + ", " + m[1] + " s): forcing must not delay the fourth launch");
         }
         System.out.printf("Preload window: stuck flywheel 3 -> 4 balls with forcing (4th at %.2f s).%n", stuckForce[2]);
 

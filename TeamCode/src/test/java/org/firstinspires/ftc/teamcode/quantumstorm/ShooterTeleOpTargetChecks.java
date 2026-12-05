@@ -139,11 +139,23 @@ public final class ShooterTeleOpTargetChecks {
         old.gamepad2 = new Gamepad();
         check(!old.manualShooterAdjustment() && !old.shooterTargetReady(),
                 "Old mode retains separate automatic-table readiness");
-        check(QuantumStormTeleOp.class.getAnnotation(TeleOp.class).name().equals(Constants.OLD_TELEOP_NAME),
-                "Old menu suffix");
-        check(Constants.OLD_TELEOP_NAME.endsWith("-old"), "Requested old suffix");
+        check(QuantumStormTeleOp.class.getAnnotation(TeleOp.class) == null,
+                "Legacy base has no Driver Station registration");
         check(QuantumStormShooterPidfTeleOp.class.getAnnotation(TeleOp.class).name().equals(Constants.TELEOP_NAME)
-                && Constants.TELEOP_NAME.endsWith("-latest 11/25"), "Requested latest menu suffix");
+                && Constants.TELEOP_NAME.equals("Biobuzz-Quantum Storm Tele-Op"), "Single requested TeleOp name");
+        check(!((QuantumStormShooterPidfTeleOp)latest).useBaseRearHiveAim(), "Latest mode uses one aim controller");
+        org.firstinspires.ftc.robotcore.external.navigation.Pose2D parking = latest.autonomousParkingPose(
+                org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant.NORTHWEST);
+        near(parking.getX(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH), -59, "Parking start X");
+        near(parking.getY(org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit.INCH), 21, "Parking start Y");
+        near(parking.getHeading(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES), -90, "Parking heading");
+        check(latest.driverStartQuadrant() == org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant.NORTHWEST,
+                "Latest mode defaults to PR53 parking quadrant");
+        target.updatePose(true, -59, 21, -90);
+        near(target.getBaseMultiplier(), .495, "Parking start also uses 0.495 compiled target");
+        ((QuantumStormShooterPidfTeleOp)latest).onDriverPoseReset();
+        check(!target.ready(), "Corner reset clears obsolete held geometry");
+        near(target.getTrimMultiplier(), -.005, "Corner reset preserves driver trim");
         for (Class<?> auto : new Class<?>[]{TeamOneAutonomous.class, TeamTwoAutonomous.class,
                 TeamOneBackupAutonomous.class}) {
             check(auto.getAnnotation(Autonomous.class).preselectTeleOp().equals(Constants.TELEOP_NAME),

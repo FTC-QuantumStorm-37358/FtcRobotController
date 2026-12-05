@@ -20,7 +20,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
     private ShooterPidfControl shooterPidf;
     private PinpointOdometry odometry;
-    private Quadrant start = Quadrant.SOUTHWEST;
+    private Quadrant start = Quadrant.NORTHWEST;
     private final RearHiveAim aim = new RearHiveAim();
     private final AutoShooterTarget shooterTarget = new AutoShooterTarget();
     // A Y held through INIT/START must be released before it can start aiming.
@@ -38,8 +38,7 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
     }
 
     private Pose2D startPose() {
-        return new Pose2D(DistanceUnit.INCH, start.startX, start.startY,
-                AngleUnit.DEGREES, start.startHeadingDegrees);
+        return autonomousParkingPose(start);
     }
 
     @Override protected void waitForDriverStart() {
@@ -56,9 +55,11 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
             }
             updateOdometryAndTarget();
             telemetry.addLine("INIT: gamepad 1 D-pad LEFT/RIGHT = X sign; DOWN/UP = Y sign");
-            telemetry.addData("Place robot at (in / deg)", "%.2f, %.2f / %.0f",
-                    start.startX, start.startY, start.startHeadingDegrees);
-            telemetry.addLine("Keep still for Pinpoint; front faces Y wall, rear shooter into field");
+            Pose2D reference=startPose();
+            telemetry.addData("Place robot at parking reference (in / deg)", "%.2f, %.2f / %.0f",
+                    reference.getX(DistanceUnit.INCH), reference.getY(DistanceUnit.INCH),
+                    reference.getHeading(AngleUnit.DEGREES));
+            telemetry.addLine("Keep still for Pinpoint; parking reference, front heading -90 degrees");
             addShooterTargetTelemetry();
             telemetry.update();
             previousGamepad2Y = gamepad2.y;
@@ -77,7 +78,7 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
                 > RearHiveAim.MANUAL_OVERRIDE_DEADBAND;
         aim.update(odometry.getX(), odometry.getY(), odometry.getHeading(), odometry.isValid(),
                 System.nanoTime() / 1e9, freshY,
-                manualDriveOverride || gamepad2.b || gamepad2.start);
+                manualDriveOverride || gamepad1.left_stick_button || gamepad1.y || gamepad2.b || gamepad2.start);
         if (aim.getState() == RearHiveAim.State.INVALID_POSE && aimFaultPinpointStatus == null) {
             aimFaultPinpointStatus = String.valueOf(odometry.getStatus());
             aimFaultPoseValid = odometry.isValid();
@@ -87,8 +88,16 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         }
     }
 
+    @Override protected PinpointOdometry driverOdometry() { return odometry; }
+    @Override protected Quadrant driverStartQuadrant() { return start; }
+    @Override protected boolean useBaseRearHiveAim() { return false; }
+    @Override protected void onDriverPoseReset() {
+        shooterTarget.clearPose();
+        aim.update(0,0,0,false,System.nanoTime()/1e9,false,true);
+    }
+
     @Override protected void driveRobot(MecanumDrive drive) {
-        if (!manualDriveOverride && aim.controlsDriveThisLoop()) {
+        if (!manualDriveOverride && !gamepad1.left_stick_button && aim.controlsDriveThisLoop()) {
             drive.drive(0, 0, aim.getTurnPower());
         } else {
             super.driveRobot(drive);
