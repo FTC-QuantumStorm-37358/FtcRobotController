@@ -26,6 +26,10 @@ public final class ShooterDashboard {
     }
 
     public static synchronized void addTelemetry(Telemetry telemetry) {
+        if (!org.firstinspires.ftc.teamcode.quantumstorm.Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED) {
+            telemetry.addData("Shooter target mode", "Fixed default + manual trim; distance adjustment OFF");
+            return;
+        }
         snapshot();
         telemetry.addData("Shooter table source", "Compiled constants; FTC Dashboard disabled");
         if (!validationError.isEmpty()) telemetry.addData("Shooter table error", validationError);

@@ -4,14 +4,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
 import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.Pose;
 
-/**
- * Autonomous adapter for the same live distance curve as the latest TeleOp.
- *
- * <p>The table receives the Pinpoint field pose in inches and returns the
- * shooter RPM needed for that distance.  If a pose is not yet available, an
- * autonomous keeps its configured tested multiplier instead of cancelling a
- * timed shot.</p>
- */
+/** Autonomous adapter for the shared target: fixed 0.495 by default, with no driver trim. */
 final class AutonomousShooter {
     private final AutoShooterTarget calibration;
     private double targetRpm=Double.NaN;
@@ -33,7 +26,7 @@ final class AutonomousShooter {
             targetRpm=fallback*Constants.SHOOTER_BASE_RPM;
             return fallback;
         }
-        // Reuse the last distance on dropout; fallback applies only before any usable pose.
+        // Fixed mode is ready without odometry; optional distance mode holds its last usable pose.
         double multiplier=calibration.getMultiplier();
         targetRpm=multiplier*Constants.SHOOTER_BASE_RPM;
         return multiplier;

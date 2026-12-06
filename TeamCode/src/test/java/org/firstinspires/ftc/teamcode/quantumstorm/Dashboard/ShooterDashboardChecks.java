@@ -10,7 +10,7 @@ import com.arcrobotics.ftclib.util.InterpLUT;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.AutoShooterTarget;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 
-/** Real cubic lookup, live targets and persistent calibration, without motors or Android. */
+/** Retained cubic/persistence helpers and fixed-target isolation, without motors or Android. */
 public final class ShooterDashboardChecks {
     private static void check(boolean ok, String why) { if (!ok) throw new AssertionError(why); }
     private static void near(double actual, double expected, String why) {
@@ -48,14 +48,17 @@ public final class ShooterDashboardChecks {
             near(target.getMultiplier(),old50,"Invalid pre-INIT input cannot crash initialization");
             ShooterRpmTable.RATIO_50_IN=.61;
             target.updatePose(true,-12.75,-61.35,-90);
-            near(target.getMultiplier(),.61,"Live ratio directly commands target");
-            near(target.getSolution().rpm,3660,"6000 RPM conversion without bias");
+            near(target.getMultiplier(),.495,"Disabled distance table cannot change active target");
+            near(TableShooterCalibration.live().atPose(-12.75,-61.35,-90).rpm,3660,
+                    "Retained table helper converts RPM without driving shooter");
             target.adjustTrim(1);
-            near(target.getMultiplier(),.615,"Driver trim stays additive");
+            near(target.getMultiplier(),.500,"Driver trim stays additive to fixed default");
             near(new TableShooterCalibration().rpmForDistance(50),2910,"Legacy table unchanged");
             ShooterRpmTable.RATIO_50_IN=Double.NaN;
             target.updatePose(true,-12.75,-61.35,-90);
-            near(target.getMultiplier(),.615,"Invalid edit retains last valid curve");
+            near(target.getMultiplier(),.500,"Invalid table edit cannot affect fixed target");
+            near(TableShooterCalibration.live().atPose(-12.75,-61.35,-90).rpm,3660,
+                    "Retained helper still rejects invalid edits");
         } finally { ShooterRpmTable.RATIO_50_IN=old50; ShooterDashboard.snapshot(); }
 
         Path dir=Files.createTempDirectory("shooter-table-checks");
@@ -107,6 +110,6 @@ public final class ShooterDashboardChecks {
             check(!failed.status().startsWith("SAVED"),"Failed save never reported saved");
         }
         Files.delete(blocker); Files.delete(file); Files.delete(dir);
-        System.out.println("Dashboard cubic knots/slopes, live RPM, validation, persistence/restart/export and failed-write checks passed.");
+        System.out.println("Retained cubic/persistence helpers, fixed-target isolation, validation and failed-write checks passed.");
     }
 }

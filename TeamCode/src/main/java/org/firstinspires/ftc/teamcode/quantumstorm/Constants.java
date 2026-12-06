@@ -99,7 +99,8 @@ public class Constants {
 
     // Shared latest TeleOp/autonomous FTCLib gains, output in motor-power units.
     // kF multiplies target RPM; bounded integral removes the observed persistent speed shortfall.
-    public final static double SHOOTER_AUTO_START_MULTIPLIER = 0.495; // Pose-unavailable fallback; seeded table also gives 2970 RPM at start
+    public final static boolean SHOOTER_DISTANCE_ADJUSTMENT_ENABLED = false;
+    public final static double SHOOTER_AUTO_START_MULTIPLIER = 0.495; // Fixed default: 2970 RPM, plus manual TeleOp trim
     public final static double SHOOTER_AUTO_TRIM_INCREMENT = 0.005; // 30 RPM per press
     public final static double SHOOTER_PIDF_P = 0.0001;
     public final static double SHOOTER_PIDF_I = 0.0002;

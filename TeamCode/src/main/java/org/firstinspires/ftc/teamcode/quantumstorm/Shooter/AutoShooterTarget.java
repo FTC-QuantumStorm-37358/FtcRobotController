@@ -4,7 +4,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.DistanceShooterCalibration.Quadrant;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration.Solution;
 
-/** Shared live distance target; optional trim is used only by TeleOp. */
+/** Shared fixed RPM target plus TeleOp trim; distance targeting can be enabled in Constants. */
 public final class AutoShooterTarget {
     private final TableShooterCalibration table = TableShooterCalibration.live();
     private Solution solution;
@@ -21,6 +21,7 @@ public final class AutoShooterTarget {
 
     /** Validate the caller’s start pose without changing navigation coordinates or shifting the curve. */
     public AutoShooterTarget(double startX, double startY, double startHeadingDegrees) {
+        if (!Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED) return;
         Solution reference = table.atPose(startX, startY, startHeadingDegrees);
         if (!reference.ready()) throw new IllegalArgumentException("Invalid shooter reference pose");
         // The editable table is authoritative: do not shift it to a fixed reference RPM.
@@ -39,6 +40,7 @@ public final class AutoShooterTarget {
 
     /** Hold the last usable shooter distance through bad reads; never invent an initial pose. */
     public void updatePose(boolean valid, double x, double y, double headingDegrees) {
+        if (!Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED) return;
         Solution sample = valid ? table.atPose(x, y, headingDegrees) : null;
         if (sample != null && sample.ready()) {
             solution = sample;
@@ -55,12 +57,15 @@ public final class AutoShooterTarget {
         }
     }
 
-    public boolean ready() { return solution != null && solution.ready(); }
+    public boolean ready() {
+        return !Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED || (solution != null && solution.ready());
+    }
     public boolean isHoldingDistance() { return holdingDistance; }
     public Solution getSolution() { return solution; }
 
     /** Entered multipliers are absolute RPM fractions; no hidden reference-position bias. */
     public double getBaseMultiplier() {
+        if (!Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED) return Constants.SHOOTER_AUTO_START_MULTIPLIER;
         return ready() ? solution.rpm / Constants.SHOOTER_BASE_RPM : 0;
     }
 

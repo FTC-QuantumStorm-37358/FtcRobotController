@@ -45,23 +45,23 @@ public final class AutonomousShooterChecks {
             Pose start = new Pose(xs * 12.75, ys * 62.9, ys * Math.PI / 2);
             near(target.command(start, .495), .495, "2970 RPM reference in all quadrants");
             near(target.targetRpm(), 2970, "Target telemetry in RPM");
-            near(target.command(start, .55), .495, "Valid table is authoritative; fallback is not an offset");
+            near(target.command(start, .55), .495, "Shared fixed default is authoritative");
             double x = xs * 36, y = ys * 57;
             double heading = Math.atan2(ys * 6 - y, xs * 12.75 - x) + Math.PI;
             Pose moved = new Pose(x, y, heading);
             double distance = Math.hypot(x - xs * 12.75, y - ys * 6) - 5.35;
-            double expected = table.rpmForDistance(distance) / 6000;
-            near(target.command(moved, .495), expected, "Distance and radian heading drive automatic RPM");
+            double expected = .495;
+            near(target.command(moved, .495), expected, "Movement and heading cannot alter autonomous RPM");
             near(target.command(moved, 0), 0, "Zero configuration always disables shooting");
             near(target.command(start, .495), .495, "Return to start restores reference RPM");
         }
         AutonomousShooter fresh = new AutonomousShooter(field.hive[0]);
         Pose heldPose = new Pose(-60, -62.9, -Math.PI / 2);
         double heldMultiplier = target.command(heldPose, .495);
-        check(Math.abs(heldMultiplier - .495) > .001, "Hold check uses non-default target");
+        near(heldMultiplier, .495, "Distant pose still uses fixed default");
         for (Pose invalid : new Pose[]{null, new Pose(Double.NaN, 0, 0), new Pose(73, 0, 0)}) {
             near(fresh.command(invalid, .495), .495, "No history still uses configured fallback");
-            near(target.command(invalid, .495), heldMultiplier, "Dropout retains last distance instead of defaulting");
+            near(target.command(invalid, .495), heldMultiplier, "Dropout retains fixed target");
             near(target.targetRpm(), heldMultiplier * 6000, "Held RPM telemetry");
         }
         near(target.command(null, 0), 0, "Disabled shooter remains off during dropout");
@@ -73,8 +73,8 @@ public final class AutonomousShooterChecks {
         double old50=org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterRpmTable.RATIO_50_IN;
         try {
             org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterRpmTable.RATIO_50_IN=.58;
-            near(target.command(new Pose(-12.75,-61.35,-Math.PI/2),.495),.58,
-                    "Autonomous consumes Dashboard edits directly");
+            near(target.command(new Pose(-12.75,-61.35,-Math.PI/2),.495),.495,
+                    "Autonomous ignores distance-table edits");
         } finally {
             org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterRpmTable.RATIO_50_IN=old50;
         }
@@ -110,11 +110,11 @@ public final class AutonomousShooterChecks {
         io.pose = new Pose(start.x, start.y - Math.copySign(.3, start.y), start.heading);
         io.tick(auto);
         double expected = new AutonomousShooter(io.field.hive[0]).command(io.pose, .495);
-        near(io.output.shooterPower, expected, "Active role " + role + " state " + auto.getState() + " recomputes RPM as distance changes");
+        near(io.output.shooterPower, expected, "Active role " + role + " state " + auto.getState() + " retains fixed RPM as distance changes");
         // Small moves within the initial 50–55 inch plateau keep the same RPM.
         io.pose = start;
         for (int n = 0; n < 100 && io.output.feederPower == 0; n++) io.tick(auto);
-        near(io.output.shooterPower, .495, "Distance target stays active through feed");
+        near(io.output.shooterPower, .495, "Fixed target stays active through feed");
         check(io.output.feederPower > 0, "Authorized role still feeds after spin-up");
         if (role == 2) {
             // Enter the production follow-up phase directly to isolate shooter behavior from route timing.
@@ -134,6 +134,6 @@ public final class AutonomousShooterChecks {
     public static void main(String[] args) throws Exception {
         targetChecks();
         for (int side = 0; side < 2; side++) for (int role = 0; role < 4; role++) routineChecks(side, role);
-        System.out.println("Autonomous 0.495 references, distance/RPM updates, overrides/fallback, both sides and all shooter paths passed.");
+        System.out.println("Autonomous fixed 0.495, pose/table independence, both sides and all shooter paths passed.");
     }
 }

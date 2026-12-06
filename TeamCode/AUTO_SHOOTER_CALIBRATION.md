@@ -1,5 +1,7 @@
 # Latest distance-based shooter
 
+**Temporary fixed-RPM mode:** Distance compensation is disabled. TeleOp and autonomous use **0.495 (2970 RPM)** everywhere; TeleOp Back + LB/LT adjusts the target by **0.005** per press. Encoder PIDF and battery compensation remain enabled. Shooter readiness no longer depends on odometry; auto-aim/navigation still do. Automatic on-Hub logs are documented in [log collection](SHOOTER_LOG_COLLECTION.md). Distance-mode descriptions below explain retained code and do not describe active RPM selection.
+
 Current local integration: one active TeleOp, **Biobuzz-Quantum Storm Tele-Op**; FTC Dashboard is disabled and saved calibration files are not loaded. TeleOp INIT uses **(-59, 21, -90°)**. Team 1/Team 2 autonomous entries remain. See [local integration and controls](LOCAL_INTEGRATION.md).
 
 Select **Biobuzz-Quantum Storm Tele-Op**. This entry consolidates automatic distance targeting, FTCLib PIDF RPM feedback, battery compensation, relative driver trim and Y rear-hive aiming. It sends `setPower()` in `RUN_WITHOUT_ENCODER` while still reading the encoder. See [PIDF and aiming details](SHOOTER_PIDF_TEST.md).

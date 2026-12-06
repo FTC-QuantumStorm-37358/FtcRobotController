@@ -3,6 +3,9 @@ package org.firstinspires.ftc.teamcode.quantumstorm;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterDashboard;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.util.RobotLog;
+import java.util.Locale;
+import org.firstinspires.ftc.teamcode.quantumstorm.Diagnostics.*;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
@@ -15,7 +18,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.ShooterPidfControl;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 
-/** Distance target plus driver trim, external PIDF/battery control, and gamepad 2 Y rear aiming. */
+/** Fixed default plus driver trim, external PIDF/battery control, and gamepad 2 Y rear aiming. */
 @TeleOp(name = Constants.TELEOP_NAME, group = "Quantum Storm")
 public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
     private ShooterPidfControl shooterPidf;
@@ -30,6 +33,22 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
     private String aimFaultPinpointStatus;
     private double aimFaultX, aimFaultY, aimFaultHeading;
     private boolean aimFaultPoseValid;
+    private DiagnosticRecorder diagnostics;
+    private long previousLoopNs;
+    private double maxLoopMs;
+
+    @Override public void runOpMode() {
+        diagnostics = FtcDiagnostics.open("TeleOp");
+        try {
+            super.runOpMode();
+        } catch (RuntimeException failure) {
+            diagnostics.record("RobotDiag", "event=EXIT_EXCEPTION error=" + failure);
+            throw failure;
+        } finally {
+            // super.runOpMode stops actuators first, even when the run fails.
+            try { logShooterDiagnostics(true); } finally { diagnostics.close(); }
+        }
+    }
 
     @Override protected void initializeShooterTarget() {
         telemetry=ShooterDashboard.initialize(telemetry);
@@ -54,6 +73,7 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
                 odometry.setPose(startPose());
             }
             updateOdometryAndTarget();
+            logShooterDiagnostics(false);
             telemetry.addLine("INIT: gamepad 1 D-pad LEFT/RIGHT = X sign; DOWN/UP = Y sign");
             Pose2D reference=startPose();
             telemetry.addData("Place robot at parking reference (in / deg)", "%.2f, %.2f / %.0f",
@@ -93,6 +113,7 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
     @Override protected boolean useBaseRearHiveAim() { return false; }
     @Override protected void onDriverPoseReset() {
         shooterTarget.clearPose();
+        if (diagnostics != null) diagnostics.record("RobotDiag", "event=XY_RESET");
         aim.update(0,0,0,false,System.nanoTime()/1e9,false,true);
     }
 
@@ -121,11 +142,12 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
     @Override protected boolean shooterTargetReady() { return shooterTarget.ready(); }
 
     @Override protected String shooterAdjustmentInstructions() {
-        return "Hold BACK + tap LB/LT = distance target trim +0.005/-0.005 (+30/-30 RPM)";
+        return "Hold BACK + tap LB/LT = target adjustment +0.005/-0.005 (+30/-30 RPM)";
     }
 
     @Override protected double adjustShooterSetting(double currentSetting, int direction) {
         shooterTarget.adjustTrim(direction);
+        if (diagnostics != null) diagnostics.record("RobotDiag", "event=TRIM direction="+direction+" trim="+shooterTarget.getTrimMultiplier());
         return shooterTarget.getMultiplier();
     }
 
@@ -133,7 +155,7 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         return Constants.SHOOTER_AUTO_START_MULTIPLIER;
     }
 
-    @Override protected String shooterControlLabel() { return "Distance + trim / FTCLib PIDF / battery compensation"; }
+    @Override protected String shooterControlLabel() { return "RPM target + manual trim / FTCLib PIDF / battery compensation"; }
 
     @Override protected void configureShooterMotor(DcMotorEx motor) {
         shooterPidf = new ShooterPidfControl(motor, hardwareMap.voltageSensor);
@@ -143,12 +165,49 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         return shooterPidf.update(multiplier);
     }
 
+    @Override protected void logControlLoop() {
+        long now=System.nanoTime();
+        if(previousLoopNs!=0)maxLoopMs=Math.max(maxLoopMs,(now-previousLoopNs)/1e6);
+        previousLoopNs=now;
+        logShooterDiagnostics(false);
+    }
+
+    /** Periodic/end-of-loop samples plus discrete changes; hardware reads only for stopped RPM/voltage. */
+    private void logShooterDiagnostics(boolean force) {
+        if (diagnostics == null || odometry == null || shooterPidf == null) return;
+        String phase=isStopRequested()?"STOP":isStarted()?"RUN":"INIT";
+        String state=phase+":"+shooterPidf.getStatus()+":"+aim.getState()+":"+odometry.isValid()
+                +":"+odometry.getStatus()+":"+shooterTarget.isHoldingDistance()+":"+shooterTarget.getTrimMultiplier()
+                +":"+GamepadDiagnostics.buttons(gamepad1)+":"+GamepadDiagnostics.buttons(gamepad2)
+                +":"+mechanismDiagnosticState();
+        if (!force && !diagnostics.due(state)) return;
+        TableShooterCalibration.Solution shot = shooterTarget.getSolution();
+        String fields=String.format(Locale.US,
+                "schema=2 mode=teleop phase=%s source=%s poseValid=%s pinpoint=%s x=%.3f y=%.3f heading=%.3f "
+                + "holding=%s hive=%s shooterX=%.3f shooterY=%.3f distance=%.3f lookup=%.3f "
+                + "base=%.6f trim=%+.6f multiplier=%.6f aim=%s aimTarget=%.3f aimError=%.3f aimPower=%.3f maxLoopMs=%.1f ",
+                phase, Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED ? "compiled" : "fixed",
+                odometry.isValid(), odometry.getStatus(), odometry.getX(), odometry.getY(), odometry.getHeading(),
+                shooterTarget.isHoldingDistance(), shot == null ? "NONE" : shot.quadrant,
+                shot == null ? Double.NaN : shot.shooterX, shot == null ? Double.NaN : shot.shooterY,
+                shot == null ? Double.NaN : shot.distanceInches, shot == null ? Double.NaN : shot.lookupDistanceInches,
+                shooterTarget.getBaseMultiplier(), shooterTarget.getTrimMultiplier(), shooterTarget.getMultiplier(),
+                aim.getState(),aim.getTargetHeading(),aim.getHeadingError(),aim.getTurnPower(),maxLoopMs)
+                +shooterPidf.diagnosticFields()+" "+mechanismDiagnosticFields()+" "
+                +GamepadDiagnostics.fields("g1",gamepad1)+" "+GamepadDiagnostics.fields("g2",gamepad2);
+        maxLoopMs=0;
+        diagnostics.record("ShooterDiag", fields);
+        RobotLog.ii("ShooterDiag", fields);
+    }
+
     @Override protected boolean feederRequiresShooterRunning() { return true; }
 
     @Override protected void addShooterTargetTelemetry() {
         ShooterDashboard.addTelemetry(telemetry);
+        if (diagnostics != null) telemetry.addData("Saved diagnostics", diagnostics.status());
+        telemetry.addData("Saved system logs", SystemLogCapture.status());
         telemetry.addLine("A starts shooter; tap Y aims rear at quadrant hive; B stops/cancels");
-        telemetry.addLine("Drive sticks cancel aim; BACK + LB/LT trims distance target by 30 RPM");
+        telemetry.addLine("Drive sticks cancel aim; BACK + LB/LT adjusts target by 30 RPM");
         telemetry.addData("Rear hive aim", aim.getState());
         if (aim.getState() == RearHiveAim.State.INVALID_POSE) {
             telemetry.addData("Aim blocked reason", aim.getInvalidPoseReason());
@@ -167,26 +226,21 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         telemetry.addData("Aim clockwise turn power", "%.3f", aim.getTurnPower());
         TableShooterCalibration.Solution shot = shooterTarget.getSolution();
         telemetry.addData("Start reference", start);
-        telemetry.addData("Shot solution", shot == null ? "NO VALID ODOMETRY" : shot.status);
-        telemetry.addData("Shooter distance source", shooterTarget.isHoldingDistance()
-                ? "HOLDING LAST DISTANCE - odometry unavailable"
-                : shooterTarget.ready() ? "LIVE ODOMETRY" : "WAITING FOR FIRST VALID POSE");
-        if (shooterTarget.ready()) {
-            telemetry.addData("Shooter distance inches", shot.distanceInches);
-            telemetry.addData("Hive quadrant / target (in)", "%s / %.2f, %.2f",
-                    shot.quadrant, shot.quadrant.hiveX, shot.quadrant.hiveY);
-            telemetry.addData("Rear shooter position (in)", "%.2f, %.2f", shot.shooterX, shot.shooterY);
-            telemetry.addData("Shooter-to-hive / lookup distance (in)", "%.2f / %.2f",
-                    shot.distanceInches, shot.lookupDistanceInches);
-            telemetry.addData("Auto base RPM / multiplier", "%.0f / %.4f",
-                    shooterTarget.getBaseMultiplier() * Constants.SHOOTER_BASE_RPM,
-                    shooterTarget.getBaseMultiplier());
-            telemetry.addData("Trimmed RPM / multiplier (when ON)", "%.0f / %.4f",
-                    shooterTarget.getMultiplier() * Constants.SHOOTER_BASE_RPM,
-                    shooterTarget.getMultiplier());
-        } else {
-            telemetry.addLine("Shooter/feed blocked; press A again after a valid shot solution returns");
+        if (Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED) {
+            telemetry.addData("Shot solution", shot == null ? "NO VALID ODOMETRY" : shot.status);
+            telemetry.addData("Shooter distance source", shooterTarget.isHoldingDistance()
+                    ? "HOLDING LAST DISTANCE" : shot == null ? "WAITING FOR VALID POSE" : "LIVE ODOMETRY");
+            if (shot != null && shot.ready()) {
+                telemetry.addData("Shooter-to-hive / lookup distance (in)", "%.2f / %.2f",
+                        shot.distanceInches, shot.lookupDistanceInches);
+            }
         }
+        telemetry.addData("Base RPM / multiplier", "%.0f / %.3f",
+                shooterTarget.getBaseMultiplier() * Constants.SHOOTER_BASE_RPM,
+                shooterTarget.getBaseMultiplier());
+        telemetry.addData("Selected RPM / multiplier (when ON)", "%.0f / %.3f",
+                shooterTarget.getMultiplier() * Constants.SHOOTER_BASE_RPM,
+                shooterTarget.getMultiplier());
         telemetry.addData("Driver trim multiplier / RPM", "%+.3f / %+.0f",
                 shooterTarget.getTrimMultiplier(), shooterTarget.getTrimMultiplier() * Constants.SHOOTER_BASE_RPM);
         if (odometry != null) odometry.addTelemetry(telemetry);
@@ -206,6 +260,8 @@ public class QuantumStormShooterPidfTeleOp extends QuantumStormTeleOp {
         telemetry.addData("PIDF P / I / D / F", "%.6f / %.6f / %.6f / %.6f",
                 Constants.SHOOTER_PIDF_P, Constants.SHOOTER_PIDF_I,
                 Constants.SHOOTER_PIDF_D, Constants.SHOOTER_PIDF_F);
-        telemetry.addLine("Odometry loss holds distance; RPM/battery faults stop shooter and require a fresh A");
+        telemetry.addLine(Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED
+                ? "Odometry loss holds distance; RPM/battery faults stop shooter and require a fresh A"
+                : "Position does not affect shooter RPM; RPM/battery faults stop shooter and require a fresh A");
     }
 }

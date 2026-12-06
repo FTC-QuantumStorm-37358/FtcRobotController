@@ -220,6 +220,21 @@ public class QuantumStormTeleOp extends LinearOpMode {
         return true;
     }
 
+    /** Commands already sent to hardware, for end-of-loop diagnostics. */
+    protected String mechanismDiagnosticFields() {
+        return (drive == null ? "" : drive.diagnosticFields()) + String.format(java.util.Locale.US,
+                " shooterOn=%s intakeState=%d intakePower=%.3f feederPower=%.3f flowerDeg=%.1f",
+                shooterRunning,intakeState,intake==null?0:intake.getPower(),
+                shooterServo==null?0:shooterServo.getPower(),flowerIntake==null?Double.NaN:flowerIntake.getAngle());
+    }
+
+    protected void logControlLoop() { }
+
+    protected String mechanismDiagnosticState() {
+        return shooterRunning+":"+intakeState+":"+(shooterServo==null?0:shooterServo.getPower())
+                +":"+(lockedPosition!=null&&lockedPosition.isLocked());
+    }
+
     @Override
     public void runOpMode() {
         shooterSetting = initialShooterSetting();
@@ -557,6 +572,7 @@ public class QuantumStormTeleOp extends LinearOpMode {
 
 
             addShooterTargetTelemetry();
+            logControlLoop();
             telemetry.update();
         }
     }

@@ -39,12 +39,12 @@ public final class ShooterTeleOpTargetChecks {
         latest.gamepad2 = new Gamepad();
         AutoShooterTarget target = (AutoShooterTarget) field("shooterTarget").get(latest);
         near(latest.initialShooterSetting(), .495, "Latest starts with 2970 RPM selected");
-        check(!latest.shooterTargetReady(), "No initialized pose is not authorization to spin");
-        near(latest.updateShooterTarget(.495), 0, "No pose blocks the requested RPM");
+        check(latest.shooterTargetReady(), "Fixed target is available without initialized pose; A still starts motor");
+        near(latest.updateShooterTarget(.495), .495, "No pose does not change selected RPM");
         target.updatePose(true, -12.75, -63.25, -90);
-        near(latest.updateShooterTarget(0), .495, "Own distance solution supplies target");
+        near(latest.updateShooterTarget(0), .495, "Fixed default supplies target");
         check(latest.shooterTargetReady() && latest.shooterStartAllowed(),
-                "A is allowed with the latest entry's own valid solution");
+                "A is allowed without a distance solution");
         check(latest.manualShooterAdjustment() && latest.feederRequiresShooterRunning(),
                 "Trim enabled, feeder requires shooter ON");
 
@@ -84,13 +84,10 @@ public final class ShooterTeleOpTargetChecks {
         target.updatePose(true, -36, -62.9, -90);
         double movedTarget = latest.updateShooterTarget(.490);
         near(movedTarget, target.getBaseMultiplier() - .005, "Moving preserves relative trim");
-        check(Math.abs(movedTarget - .490) > .0001, "Distance continues adjusting target");
-        // Confirm no coarse .01-grid rounding of a calculated distance target.
-        check(Math.abs(movedTarget * 100 - Math.rint(movedTarget * 100)) > .001,
-                "Automatic target remains smoothly interpolated");
+        near(movedTarget, .490, "Movement cannot alter manually selected target");
         target.updatePose(false, -36, -62.9, -90);
         near(latest.updateShooterTarget(movedTarget), movedTarget, "Dropout preserves last target");
-        check(latest.shooterTargetReady() && target.isHoldingDistance(), "Dropout does not clear main-loop shooter latch");
+        check(latest.shooterTargetReady() && !target.isHoldingDistance(), "Dropout leaves fixed target ready without holding distance");
         target.updatePose(true, -12.75, -63.25, -90);
         near(latest.updateShooterTarget(0), .490, "Trim survives pose recovery");
 
@@ -113,7 +110,7 @@ public final class ShooterTeleOpTargetChecks {
         ShooterPidfControl controller = new ShooterPidfControl(motor, Collections.singletonList(battery));
         field("shooterPidf").set(latest, controller);
         check(latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "Valid output hook");
-        near(controller.getTargetRpm(), 2940, "Distance plus trim reaches PIDF as RPM");
+        near(controller.getTargetRpm(), 2940, "Fixed default plus trim reaches PIDF as RPM");
         near(power[0], .490, "Zero-error power uses trimmed target feedforward");
         target.updatePose(false, 0, 0, 0);
         for (int i = 0; i < 50; i++) {
@@ -121,19 +118,30 @@ public final class ShooterTeleOpTargetChecks {
             check(latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "PIDF keeps running during dropout");
             near(controller.getTargetRpm(), 2940, "Held target remains 2940 RPM");
         }
+        volts[0] = 12.8;
+        latest.applyShooterOutput(motor, latest.updateShooterTarget(0));
+        near(power[0], .490 * 12 / 12.8, "Fresh battery reduces applied power without changing target");
+        near(controller.getTargetRpm(), 2940, "Battery voltage does not change selected RPM");
         volts[0] = 10.5;
         latest.applyShooterOutput(motor, latest.updateShooterTarget(0));
         near(power[0], .490 * 12 / 10.5, "Voltage scales PIDF result, including trim");
         latest.applyShooterOutput(motor, 0);
         near(power[0], 0, "B/STOP output zeros power");
+        rpm[0] = 120;
+        String stoppedDiagnostic=controller.diagnosticFields();
+        check(stoppedDiagnostic.contains("actualRpm=120.0") && stoppedDiagnostic.contains("volts=10.500"),
+                "Stopped diagnostics read fresh RPM/voltage instead of the last running sample");
+        near(power[0], 0, "Diagnostic sampling while stopped cannot command the motor");
+        check(controller.getStatus()==ShooterPidfControl.Status.STOPPED,"Diagnostics do not restart PIDF");
+        rpm[0] = 2940;
         near(latest.updateShooterTarget(0), .490, "Stopping leaves target trim intact");
         volts[0] = Double.NaN;
         check(!latest.applyShooterOutput(motor, .490), "Fault returns failure to main-loop stop latch");
-        near(power[0], 0, "Voltage fault stops output even while distance held");
+        near(power[0], 0, "Voltage fault stops fixed-target output");
         volts[0] = 12;
         rpm[0] = Double.NaN;
-        check(!latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "RPM fault still stops held target");
-        near(power[0], 0, "Held distance cannot bypass RPM fault");
+        check(!latest.applyShooterOutput(motor, latest.updateShooterTarget(0)), "RPM fault still stops fixed target");
+        near(power[0], 0, "Fixed target cannot bypass RPM fault");
 
         QuantumStormTeleOp old = new QuantumStormTeleOp();
         old.gamepad2 = new Gamepad();
@@ -154,7 +162,8 @@ public final class ShooterTeleOpTargetChecks {
         target.updatePose(true, -59, 21, -90);
         near(target.getBaseMultiplier(), .495, "Parking start also uses 0.495 compiled target");
         ((QuantumStormShooterPidfTeleOp)latest).onDriverPoseReset();
-        check(!target.ready(), "Corner reset clears obsolete held geometry");
+        check(target.ready(), "Corner reset does not block fixed target");
+        near(target.getMultiplier(), .490, "Corner reset cannot change selected RPM");
         near(target.getTrimMultiplier(), -.005, "Corner reset preserves driver trim");
         for (Class<?> auto : new Class<?>[]{TeamOneAutonomous.class, TeamTwoAutonomous.class,
                 TeamOneBackupAutonomous.class}) {

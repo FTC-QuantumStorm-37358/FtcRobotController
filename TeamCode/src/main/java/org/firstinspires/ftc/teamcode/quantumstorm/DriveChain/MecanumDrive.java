@@ -23,6 +23,12 @@ public class MecanumDrive {
     private double backLeftPower = 0;
     private double backRightPower = 0;
 
+    /** Last commanded wheel powers; no hardware reads. */
+    public String diagnosticFields() {
+        return String.format(java.util.Locale.US,"driveFL=%.3f driveFR=%.3f driveBL=%.3f driveBR=%.3f",
+                frontLeftPower,frontRightPower,backLeftPower,backRightPower);
+    }
+
     public MecanumDrive(HardwareMap hardwareMap) {
 
         // =========================================================

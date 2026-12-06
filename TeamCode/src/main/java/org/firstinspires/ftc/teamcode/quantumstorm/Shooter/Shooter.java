@@ -158,6 +158,14 @@ public class Shooter {
     /** True only while the current timed spindexer pulse is actually feeding a pollen. */
     public boolean isFeederPulseActive() { return feederPulseActive; }
 
+    /** Snapshot of cached control/feed state; fresh RPM/voltage while stopped, at logger cadence only. */
+    public String diagnosticFields() {
+        return control.diagnosticFields() + String.format(java.util.Locale.US,
+                " feedActive=%s forcedPulses=%d lastPulseForced=%s detectedShots=%d emptyPulseStreak=%d lastDipRpm=%.1f readyGate=\"%s\"",
+                feederPulseActive, forcedPulses, lastPulseForced, detectedShots, emptyPulseStreak,
+                lastDipRpm, readyGate.describe());
+    }
+
     public void feed() {
         feeder.setPower(cadence.apply(targetRpm>0?1:0,now())*Constants.SHOOTER_SERVO_POWER);
     }

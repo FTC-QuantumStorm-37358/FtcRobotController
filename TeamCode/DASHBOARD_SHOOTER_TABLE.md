@@ -1,6 +1,6 @@
 # Shooter table: Dashboard disabled in the local integration
 
-**Current behavior:** FTC Dashboard is disabled. The app uses compiled ratios from `Dashboard/ShooterRpmTable.java`; it does not load or save `/sdcard/FIRST/settings/shooter-rpm-table.json`, start a Dashboard server, or mirror telemetry to Dashboard. Existing saved files are left untouched. Change ratios in source and rebuild. The original 50/55-inch entries remain 0.495.
+**Current behavior:** FTC Dashboard and distance compensation are disabled. TeleOp and autonomous use a fixed **0.495 / 2970 RPM** default, with manual ±0.005 TeleOp adjustment. The compiled table is retained for future use but does not select RPM. Saved calibration files are neither loaded nor written, and there is no Dashboard server. Encoder PIDF and battery compensation remain active.
 
 The instructions below describe the earlier PR #50 implementation and are retained as reference only; they do not apply to this local build. See [current controls and integration](LOCAL_INTEGRATION.md).
 

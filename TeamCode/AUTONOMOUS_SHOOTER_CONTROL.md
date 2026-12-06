@@ -1,5 +1,7 @@
 # Autonomous shooter control
 
+**Temporary fixed-RPM mode:** Distance compensation is disabled. TeleOp and autonomous use **0.495 (2970 RPM)** everywhere; TeleOp Back + LB/LT adjusts the target by **0.005** per press. Encoder PIDF and battery compensation remain enabled. Shooter readiness no longer depends on odometry; auto-aim/navigation still do. Automatic on-Hub logs are documented in [log collection](SHOOTER_LOG_COLLECTION.md). Distance-mode descriptions below explain retained code and do not describe active RPM selection.
+
 Current local integration: one active TeleOp, **Biobuzz-Quantum Storm Tele-Op**; FTC Dashboard is disabled and saved calibration files are not loaded. TeleOp INIT uses **(-59, 21, -90°)**. Team 1/Team 2 autonomous entries remain. See [local integration and controls](LOCAL_INTEGRATION.md).
 
 Team One, Team Two, the Team One backup, and the generic FTC autonomous adapter now use the same **FTCLib PIDF encoder-RPM feedback and battery-compensated motor power** as the latest TeleOp. Autonomous selects the target from distance to the same-quadrant hive each shooting loop. There is no gamepad trim in autonomous.
