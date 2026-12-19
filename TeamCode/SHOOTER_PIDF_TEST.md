@@ -1,25 +1,29 @@
-# New Shooter Power Control test
+# Latest shooter power control
 
-Driver Station entry: **Biobuzz-Quantum Storm New Shooter Power Control**.
+**Temporary fixed-RPM mode:** Distance compensation is disabled. TeleOp and autonomous use **0.495 (2970 RPM)** everywhere; TeleOp Back + LB/LT adjusts the target by **0.005** per press. Encoder PIDF and battery compensation remain enabled. Shooter readiness no longer depends on odometry; auto-aim/navigation still do. Automatic on-Hub logs are documented in [log collection](SHOOTER_LOG_COLLECTION.md). Distance-mode descriptions below explain retained code and do not describe active RPM selection.
 
-This separate manual TeleOp tests **FTCLib 2.1.1 `PIDFController`** with motor power output. It does not change the controller used by the regular TeleOp, the quadrant Auto-Shooter-Power entry, or autonomous modes. The test now initializes Pinpoint odometry for gamepad 2 Y rear-hive aiming and retains the existing two-driver drive/intake/flower controls. RPM remains a manual target; aiming does not enable distance-based RPM adjustment.
+Current local integration: one active TeleOp, **Biobuzz-Quantum Storm Tele-Op**; FTC Dashboard is disabled and saved calibration files are not loaded. TeleOp INIT uses **(-59, 21, -90°)**. Team 1/Team 2 autonomous entries remain. See [local integration and controls](LOCAL_INTEGRATION.md).
 
-The manual entry explicitly preserves its requested multiplier, enables BACK + LB/LT adjustment, and makes its target available to the A-button start gate. It does not use the normal TeleOp's distance-target readiness: that superclass owns a separate odometry object which this entry does not initialize. Invalid aiming odometry stops the aim assist; PIDF motor/voltage faults still stop the shooter and feeder and require a fresh A press.
+Driver Station entry: **Biobuzz-Quantum Storm Tele-Op**.
+
+This TeleOp combines location-based targeting with **FTCLib 2.1.1 `PIDFController`**, encoder RPM feedback, battery-compensated `setPower()`, and gamepad 2 Y rear-hive aiming. The legacy table/SDK velocity implementation is kept in source but is not registered in the Driver Station. The redundant Auto-Shooter-Power entry is removed. Autonomous preselects the latest entry and now shares its distance-target/PIDF/battery approach; see [autonomous reference and behavior](AUTONOMOUS_SHOOTER_CONTROL.md).
+
+The latest entry uses its own Pinpoint sample for both aiming and shooter targeting, once per loop. Its A-button/readiness gate uses that same distance solution, rather than the old superclass's uninitialized odometry. After one accepted pose, invalid odometry holds the last valid shooter distance until a fresh pose returns. PIDF/battery compensation and driver trim keep running; odometry recovery does not require another A press. Auto-aim still requires fresh valid odometry and cancels on a dropout. Before any valid pose, shooting is blocked. PIDF motor/voltage faults still stop shooter/feed and require a fresh A press after recovery.
 
 ## Controls
 
-- Default target multiplier: **0.48**, meaning **2880 RPM**. INIT leaves the motor off.
+- At the default starting pose, the automatic multiplier is **0.495**, meaning **2970 RPM**, with zero driver trim. INIT leaves the motor off. The seeded Dashboard table has a 0.495 plateau at 50–55 inches; saved edits become authoritative; see [distance calibration](AUTO_SHOOTER_CALIBRATION.md).
 - Gamepad 2 A alone starts the shooter; B stops it and cancels an active aim. Release A after INIT/controller assignment before pressing it to start.
 - Tap gamepad 2 Y to turn the rear shooter toward the hive in the robot's quadrant. Y never starts the shooter. Move a gamepad 1 drive stick beyond 0.10, press gamepad 2 B, or hold gamepad 2 START to cancel the turn.
-- Hold BACK and tap LB/LT to increase/decrease the RPM multiplier by 0.01 (60 RPM). The test target range is 0 to 6000 RPM; it never reverses the shooter.
+- Hold BACK and tap LB/LT to add/subtract **0.005** (30 RPM) of relative trim. The trim remains added to the automatic distance target as the robot moves, during A/B stops, and across sensor recovery; a new INIT resets it to zero. Trim storage is bounded to +/-1.0 and the final target to 0–6000 RPM. Holding a shoulder does not repeat; LB+LT cancels, START suppresses adjustment, and releasing START/pressing BACK while a shoulder is held does not apply a step. A shoulder held through START must be released first.
 - Existing D-pad/flower controls remain. In this entry, feeding requires the shooter ON at a nonzero target, a healthy controller and no active aiming turn. Feeding is also blocked on the aim completion/fault/cancellation loop, then returns to the manual D-pad controls. This is not an at-speed feed interlock.
-- A controller fault stops shooter/feed. Release A and press it again after fixing the fault to retry.
+- Invalid odometry holds the previous distance without a timeout; telemetry shows `HOLDING LAST DISTANCE`. A new INIT clears the held pose. RPM/battery controller faults still stop shooter/feed and require a fresh A to retry.
 
 ## Field setup and rear-hive aiming
 
-This entry requires `odometry_1` (goBILDA Pinpoint). Its origin is field center and X/Y are in inches. Before INIT, place the robot at one of the mirrored Team 1 starting references `(±12.75, ±63.25)`, front facing the Y wall and rear shooter facing into the field. Default is `(-12.75, -63.25, -90 degrees)`.
+This entry requires `odometry_1` (goBILDA Pinpoint). Its origin is field center and X/Y are in inches. Before INIT, place the robot at the selected PR #53 parking reference: default **(-59, 21, -90 degrees)**. During INIT, gamepad 1 D-pad LEFT/RIGHT selects X sign and DOWN/UP selects Y sign; heading stays -90 degrees. Check the displayed pose and keep still during calibration. This assigns a known pose, not arbitrary localization or automatic pose transfer from autonomous.
 
-During INIT, gamepad 1 D-pad LEFT/RIGHT selects the negative/positive X starting reference, and DOWN/UP selects negative/positive Y. Heading is -90 degrees at negative Y and +90 at positive Y. Check the displayed pose, keep the robot still during Pinpoint calibration, then START. This assigns a known absolute field pose; it does not locate an arbitrarily placed robot or inherit the prior autonomous pose. Drive to your test location after START.
+Gamepad 1 Y resets X/Y at the selected parking corner `(±59, ±63)` while preserving heading. Hold the gamepad 1 left-stick button to capture and hold the current pose; position corrections pause on invalid odometry. Gamepad 2 Y retains rear-hive aiming. See [local controls](LOCAL_INTEGRATION.md).
 
 The shared Pinpoint pod offsets use the measured 17.5-inch robot length and a centered shooter. Looking toward the intake, the forward-measuring pod is 6 inches right of the centerline, so `PINPOINT_X_POD_OFFSET_MM = -152.4`. The sideways-measuring pod is 1 inch from the rear edge, or 7.75 inches behind center, so `PINPOINT_Y_POD_OFFSET_MM = -196.85`. Its 4-inch displacement to the left does not enter the Y offset: Pinpoint needs each wheel's perpendicular distance from the tracking center. Measure at the wheel's ground contact point.
 
@@ -46,13 +50,14 @@ If aiming stops with `INVALID_POSE`, `Aim blocked reason` distinguishes `ODOMETR
 
 ## Motor control
 
-The REV Hub, not a chip inside the motor, implements the SDK's built-in velocity loop. This test switches to `RUN_WITHOUT_ENCODER` so that loop does not compete with software PIDF. Encoder readings are still available in this mode. The confirmed motor profile remains 28 counts/revolution, 1:1, 6000 RPM.
+The REV Hub, not a chip inside the motor, implements the SDK's built-in velocity loop. This entry uses `RUN_WITHOUT_ENCODER` so that loop does not compete with software PIDF. Encoder readings are still available in this mode. The confirmed motor profile remains 28 counts/revolution, 1:1, 6000 RPM.
 
 Each active control update uses:
 
 ```java
 currentRPM = motor.getVelocity(AngleUnit.DEGREES) / 6.0;
-targetRPM = 6000 * multiplier;
+baseRPM = table(distance) + (2970 - table(51.9));
+targetRPM = Math.max(0, Math.min(6000, baseRPM + 6000 * driverTrim));
 calculatedPower = pidfController.calculate(currentRPM, targetRPM);
 calculatedPower *= 12.0 / batteryVoltage;
 motor.setPower(Math.max(0, Math.min(1, calculatedPower)));
@@ -62,9 +67,9 @@ FTCLib's feedforward contribution is **kF × targetRPM**, not a constant kF. Gai
 
 Battery voltage is the minimum usable reading across the Hub voltage sensors on the shared battery. Values outside 6–16.8 V and nonfinite readings are ignored. If none is usable, or RPM/target/calculated output is invalid, the motor receives zero power and feeding stops. Final clipping happens **after** voltage compensation. Overspeed reduces power toward zero rather than reversing the flywheel.
 
-Integral correction addresses persistent RPM shortfall, such as the reported 2880 target / 2700 actual and 3180 target / 3000 actual. With I=0, a repeated proportional calculation can settle below target. The test entry now uses `kI=0.0002` power per RPM-second. Accumulation is enabled only within 400 RPM of target, with the I contribution bounded to +/-0.15 power **before voltage compensation**. Outside that zone the accumulator is clamped to zero, avoiding buildup during spin-up or large target changes. FTCLib's default +/-1 bound is in accumulated-error units; the code sets explicit bounds of +/-750 RPM-seconds for this gain. Reaching the target retains the learned correction; overspeed reduces it. This is feedback correction, not an automatic change of the RPM multiplier or an added 180 RPM to the target.
+Integral correction addresses persistent RPM shortfall, such as the reported 2880 target / 2700 actual and 3180 target / 3000 actual. With I=0, a repeated proportional calculation can settle below target. The latest entry uses `kI=0.0002` power per RPM-second. Accumulation is enabled only within 400 RPM of target, with the I contribution bounded to +/-0.15 power **before voltage compensation**. Outside that zone the accumulator is clamped to zero, avoiding buildup during spin-up or large target changes. FTCLib's default +/-1 bound is in accumulated-error units; the code sets explicit bounds of +/-750 RPM-seconds for this gain. Reaching the target retains the learned correction; overspeed reduces it. This is feedback correction, not an automatic change of the RPM multiplier or an added 180 RPM to the target.
 
-On STOP, zero target, or fault, the motor receives zero power directly and the PIDF state resets. No sensor read or PID calculation is needed to stop. Saturation clears accumulated integral error. The new test entry never sends `setVelocity()` commands, including during INIT and STOP.
+On STOP, zero target, or fault, the motor receives zero power directly and the PIDF state resets. No sensor read or PID calculation is needed to stop. Saturation clears accumulated integral error. The latest entry and autonomous never send `setVelocity()` commands, including during INIT and STOP.
 
 ## Initial gains and tuning
 
@@ -72,7 +77,8 @@ On STOP, zero target, or fault, the motor receives zero power directly and the P
 
 | Setting | Value | Meaning |
 | --- | ---: | --- |
-| `SHOOTER_PIDF_TEST_DEFAULT_MULTIPLIER` | 0.48 | Initial target, 2880 RPM |
+| `SHOOTER_AUTO_START_MULTIPLIER` | 0.495 | Default-pose target, 2970 RPM |
+| `SHOOTER_AUTO_TRIM_INCREMENT` | 0.005 | Relative driver adjustment, 30 RPM per press |
 | `SHOOTER_PIDF_P` | 0.0001 | 100 RPM error adds 0.01 power before voltage compensation |
 | `SHOOTER_PIDF_I` | 0.0002 | Accumulates persistent RPM error near target |
 | `SHOOTER_PIDF_INTEGRAL_ZONE_RPM` | 400 | Clear I outside this error range |
@@ -85,8 +91,10 @@ At 3000 RPM measured and requested, the provisional feedforward is 0.50 power at
 
 Observe steady RPM before feeding and the drop/recovery after a ball. Tune F for the steady motor load, P for recovery, and I for persistent error; D remains zero. The new I gain is a starting value validated with synthetic motor models, not a completed physical tuning result. If I remains at its limit with a persistent error, further F/load calibration is needed; if final power is already 1.0, the controller cannot request more voltage. This software controller is not inherently more accurate than the Hub controller: encoder quality, loop timing, gain tuning and flywheel mechanics determine the result. Wheel RPM also does not directly measure ball exit speed.
 
-Telemetry shows target/actual RPM, PIDF status, the sampled RPM used by the controller, voltage during active control, raw/compensated/applied power, integral contribution/limit and configured gains. Controller sample values are unavailable until the first active command and retain the last sample while stopped. Regular encoder telemetry remains visible while stopped.
+Telemetry separates automatic base RPM/multiplier, persistent driver trim, final trimmed RPM/multiplier, distance and lookup clamping. It also shows target/actual RPM, PIDF status, the sampled RPM used by the controller, voltage during active control, raw/compensated/applied power, integral contribution/limit and configured gains. Controller sample values are unavailable until the first active command and retain the last sample while stopped. Regular encoder telemetry remains visible while stopped.
 
 ## Validation
 
-`ShooterTeleOpTargetChecks` exercises the real TeleOp target hooks through the base class to verify that the PIDF manual target and A-button readiness survive the normal TeleOp's automatic targeting behavior, speed adjustments persist, and the automatic entries retain their own readiness gates. `ShooterPidfControlChecks` runs the actual FTCLib controller with instrumented FTC motor/voltage interfaces. It verifies INIT/STOP power, encoder units, the 2880 RPM default and 3000 RPM test target, feedback under load/overspeed, 12/V compensation, clipping order, integral reset, restart and invalid/missing sensors. It rejects any use of the Hub `setVelocity()` API by this controller. `RearHiveAimChecks` verifies rear-facing geometry in all quadrants, shortest-angle wraparound, motor turn signs, simulated closed-loop convergence, settling dwell, cancellation, invalid poses, quadrant changes and timeout. `ShooterPidfSteadyStateChecks` runs the actual FTCLib/controller against synthetic motor models: it reproduces both reported 180 RPM deficits with I disabled, verifies recovery at 10.5/12/14 V and another load, and checks I bounds, spin-up suppression, saturation, STOP and fault reset. Test-only reflection advances FTCLib's internal clock without sleeping or replacing its control algorithm. These simulated results do not establish physical convergence time. A successful Android build verifies that the dependency and new entry package together. Physical tuning and robot testing are still required.
+`AutoShooterTargetChecks` verifies the 51.9-inch/2970-RPM starting reference in all four quadrants, A/B/C geometry, direct live-table targets, persistent trim across movement, bounds, reset, and invalid-pose rejection. `ShooterTeleOpTargetChecks` exercises the real TeleOp hooks and gamepad edges, own-solution readiness, precise +/-0.005 trim, movement/fault/STOP persistence, PIDF output wiring, voltage compensation and menu/autonomous preselection names. These checks run on the desktop without starting an OpMode or motors.
+
+`ShooterPidfControlChecks` verifies the real FTCLib controller's encoder units, feedback, 12/V compensation, clipping, STOP/reset and sensor faults, and rejects any `setVelocity()` call. `ShooterPidfSteadyStateChecks` reproduces the reported 180-RPM deficits with I disabled, then checks synthetic recovery across voltages/loads, bounded I, saturation and reset. `RearHiveAimChecks` covers quadrant geometry, turn signs, simulated convergence, cancellation and faults. Table/interpolation, spindexer and retained SDK velocity checks also run against production classes. An Android build verifies packaging. Physical shot calibration, PIDF tuning and robot verification remain required; simulated convergence does not establish hardware performance.

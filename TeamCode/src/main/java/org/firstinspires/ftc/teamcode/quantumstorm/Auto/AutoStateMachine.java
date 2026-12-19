@@ -17,10 +17,14 @@ import org.firstinspires.ftc.teamcode.biobuzz.RobotIO.*;
 import org.firstinspires.ftc.teamcode.biobuzz.AutoStateMachine.Routine;
 import org.firstinspires.ftc.teamcode.biobuzz.ftc.SafeShutdown;
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
+import org.firstinspires.ftc.teamcode.quantumstorm.Diagnostics.*;
+import java.util.Locale;
+import org.firstinspires.ftc.teamcode.quantumstorm.Dashboard.ShooterDashboard;
 import org.firstinspires.ftc.teamcode.quantumstorm.DriveChain.MecanumDrive;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.FlowerIntake;
 import org.firstinspires.ftc.teamcode.quantumstorm.Mechanisms.Intake;
 import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.Shooter;
+import org.firstinspires.ftc.teamcode.quantumstorm.Shooter.TableShooterCalibration;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PinpointOdometry;
 import org.firstinspires.ftc.teamcode.quantumstorm.Sensors.PollenInventory;
 
@@ -35,6 +39,7 @@ public final class AutoStateMachine implements AutoCloseable {
     private final MecanumDrive drive;
     private final PinpointOdometry odometry;
     private final Shooter shooter;
+    private final TableShooterCalibration shotGeometry=TableShooterCalibration.live();
     private final Intake intake;
     private final FlowerIntake flowerIntake;
     private final ElapsedTime clock=new ElapsedTime();
@@ -55,6 +60,9 @@ public final class AutoStateMachine implements AutoCloseable {
     private int feedBatchCount;
     private double lastFeedRequestAt=Double.NEGATIVE_INFINITY;
     private boolean closed;
+    private DiagnosticRecorder diagnostics;
+    private long previousDiagnosticLoopNs;
+    private double maxDiagnosticLoopMs;
     private final boolean robotRelative;
     private final boolean teamOneBackup;
     private final org.firstinspires.ftc.teamcode.biobuzz.MirroredHiveTags mirroredTags;
@@ -76,6 +84,8 @@ public final class AutoStateMachine implements AutoCloseable {
         this(opMode,position,selectedRoutine,false,false);
     }
     private AutoStateMachine(LinearOpMode opMode,AutoStartPosition position,Routine selectedRoutine,boolean robotRelative,boolean teamOneBackup) {
+        SystemLogCapture.start();
+        opMode.telemetry=ShooterDashboard.initialize(opMode.telemetry);
         this.opMode=opMode;this.position=position;this.robotRelative=robotRelative;this.teamOneBackup=teamOneBackup;
         int alliance=position==AutoStartPosition.RED_1||position==AutoStartPosition.RED_2?0:1;
         FieldLayout field=new FieldLayout();Pose start=field.roleStart(alliance,selectedRoutine==Routine.TEAM_TWO);
@@ -86,6 +96,7 @@ public final class AutoStateMachine implements AutoCloseable {
         odometry=new PinpointOdometry(opMode.hardwareMap,new Pose2D(DistanceUnit.INCH,start.x,start.y,AngleUnit.RADIANS,start.heading));
         initStage("Initializing shooter and intake; OFF until START");
         shooter=new Shooter(opMode.hardwareMap);intake=new Intake(opMode.hardwareMap);
+        if (selectedRoutine == Routine.TEAM_ONE && !teamOneBackup) shooter.enableBrakeOnStop();
         initStage("Initializing flower_servo: arm LIFTS now");
         flowerIntake=new FlowerIntake(opMode.hardwareMap);flowerIntake.lift();
         field.upperTagHeight=selectedRoutine==Routine.TEAM_TWO?Constants.TEAM_TWO_UPPER_TAG_HEIGHT_IN:Constants.TEAM_ONE_UPPER_TAG_HEIGHT_IN;
@@ -137,10 +148,8 @@ public final class AutoStateMachine implements AutoCloseable {
                 debugReadError="";return debugSensors;
             }
             public void apply(Outputs o){
-                // Every autonomous shot uses the exact same calibrated RPM
-                // multiplier.  Do not substitute a distance/odometry model
-                // part way through a four-pollen feed: that made later shots
-                // use a different flywheel target than the first shots.
+                // The routine selects target RPM. Update motor feedback
+                // every loop; battery compensation changes output power, not target RPM.
                 double shooterMultiplier=o.shooterPower;
                 debugOutputs=o.copy();
                 debugOutputs.shooterPower=shooterMultiplier;
@@ -153,7 +162,10 @@ public final class AutoStateMachine implements AutoCloseable {
                 stopped=false;
                 drive.drive(o.forward*Constants.AUTO_FORWARD_POWER_SIGN,o.strafeRight,o.turnClockwise);
                 double matchTime=clock.seconds();
-                shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed);
+                if(shooterMultiplier==0)shooter.stop();
+                else if(!shooter.apply(shooterMultiplier,o.feederPower,matchTime<Constants.AUTO_LAST_FEED_START_SEC,o.forceFeed)){
+                    debugOutputs.shooterPower=debugOutputs.feederPower=0;
+                }
                 if(o.feederPower>0){
                     // A feed request after a 1.5 s gap begins a new batch (spin-up alone is 1 s).
                     if(matchTime-lastFeedRequestAt>1.5&&feedBatchCount<feedBatches.length){
@@ -207,39 +219,15 @@ public final class AutoStateMachine implements AutoCloseable {
             // Team 1 begins at a taped, fixed preload-shot pose. A missing tx
             // must not prevent its opening four-pollen feed. The backup still
             // uses AprilTag aim at the second, Team Two wall-shot position.
-            one.aimForShooting=teamOneBackup;
+            one.aimForShooting=false;
             one.colorPickupEnabled=true;
             // Keep the incoming Limelight options available, but disabled for
             // the established taped autonomous route until they are tuned.
             one.gardenYellowWindowEnabled=false;
             one.translationPowerMultiplier=1;
-            one.useTeamTwoFollowUpShot=teamOneBackup;
+            one.useTeamTwoFollowUpShot=false;
+            one.backupFallbackToTeamTwoShot=teamOneBackup;
             one.gardenPassLimit=teamOneBackup?2:0;
-            // The contingency route crosses to the opposite wall after Garden.
-            // Keep enough time for four paced shots while reserving its nearby
-            // Team Two parking half before the fixed 26-second park cutoff.
-            if(teamOneBackup){
-                one.spinUpSeconds=.60;
-                // Four pollen need at least four paced index advances.  Keep a
-                // full paced feed window before either Garden departure
-                // or the follow-up-shot park transition.
-                one.feedSeconds=6.0;
-                // Two longer measured strokes sweep farther into the Garden,
-                // then the backup immediately starts its Team Two shot route.
-                one.gardenTransitPower=.70;
-                one.gardenRepositionPower=.60;
-                one.gardenAdvancePower=.60;
-                // Both Backup passes reach fully into the Garden before the
-                // back/right reset and Team Two shot transfer. The time value
-                // is only the stale-odometry fallback for the same full stroke.
-                one.gardenPassDistanceInches=20.0;
-                one.gardenFirstPassSeconds=2.50;
-                one.gardenRepositionSeconds=.18;
-                // Use the same Garden staging distance as normal Team 1.
-                // The previous six-inch stop made the initial backward leg
-                // too long and let the following sideways move clip the Hive.
-                one.gardenStagingOffsetInches=18.0;
-            }
             routine=one;
         }else if(selectedRoutine==Routine.TEAM_TWO){
             TeamTwoHiveAuto two=new TeamTwoHiveAuto(io,field);
@@ -272,6 +260,9 @@ public final class AutoStateMachine implements AutoCloseable {
         if(selectedRoutine==Routine.TEAM_TWO){Pose shot=field.teamTwoWallHive[alliance];opMode.telemetry.addData("Team Two wall shot","X %.2f, Y %.2f in, heading %.1f deg",shot.x,shot.y,Math.toDegrees(shot.heading));}
         opMode.telemetry.addLine("Parking: within 2 inches -> all outputs OFF; no final heading correction.");
         opMode.telemetry.addLine("Calibrate start, odometry and drive speed; physical arrival times may differ.");
+        diagnostics=FtcDiagnostics.open(label());
+        diagnostics.record("RobotDiag",String.format(Locale.US,"event=START_REFERENCE x=%.3f y=%.3f heading=%.3f robotRelative=%s",
+                start.x,start.y,Math.toDegrees(start.heading),robotRelative));
         opMode.telemetry.update();
     }
 
@@ -316,6 +307,10 @@ public final class AutoStateMachine implements AutoCloseable {
         addDebugTelemetry();opMode.telemetry.update();
     }
     private void addDebugTelemetry(){
+        logDiagnostics(false);
+        if(diagnostics!=null)opMode.telemetry.addData("Saved diagnostics",diagnostics.status());
+        opMode.telemetry.addData("Saved system logs",SystemLogCapture.status());
+        ShooterDashboard.addTelemetry(opMode.telemetry);
         double now=clock.seconds();
         if(camera!=null)camera.addTelemetry(opMode.telemetry,now,debugOutputs.shooterPower>0||debugOutputs.feederPower>0,
                 debugSensors==null?Vision.empty(0,now):debugSensors.vision);
@@ -326,8 +321,14 @@ public final class AutoStateMachine implements AutoCloseable {
         opMode.telemetry.addData("Destination",target==null?"None - stationary state":String.format(java.util.Locale.US,"X %.1f, Y %.1f in, heading %.1f deg",target.x,target.y,Math.toDegrees(target.heading)));
         if(target!=null&&debugSensors!=null)opMode.telemetry.addData("Distance to target (in)","%.1f",debugSensors.pose.distance(target));
         opMode.telemetry.addData("Drive request F / right / CW","%.2f / %.2f / %.2f",debugOutputs.forward,debugOutputs.strafeRight,debugOutputs.turnClockwise);
-        opMode.telemetry.addData("Shooter RPM multiplier / spindexer / intake","%.2f / %.2f / %.2f",debugOutputs.shooterPower,debugOutputs.feederPower,debugOutputs.intakePower);
+        opMode.telemetry.addData("Shooter RPM multiplier / spindexer / intake","%.3f / %.2f / %.2f",debugOutputs.shooterPower,debugOutputs.feederPower,debugOutputs.intakePower);
         opMode.telemetry.addData("Shooter RPM actual / target","%.0f / %.0f",shooter.getMeasuredRpm(),shooter.getTargetRpm());
+        shooter.addTelemetry(opMode.telemetry);
+        if(Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED&&debugSensors!=null&&debugSensors.odometryValid&&debugSensors.pose!=null){
+            Pose pose=debugSensors.pose;
+            TableShooterCalibration.Solution shot=shotGeometry.atPose(pose.x,pose.y,Math.toDegrees(pose.heading));
+            if(shot.ready())opMode.telemetry.addData("Shooter-to-hive distance (in)","%.2f",shot.distanceInches);
+        }
         opMode.telemetry.addData("Shooter at speed (feed gate)",shooter.describeReadiness());
         opMode.telemetry.addData("Launch detection",shooter.describeLaunches());
         opMode.telemetry.addData("Match time (s)","%.1f",clock.seconds());
@@ -349,6 +350,46 @@ public final class AutoStateMachine implements AutoCloseable {
         if(camera!=null)opMode.telemetry.addData("Camera status",camera.cachedStatus());
         if(!debugReadError.isEmpty())opMode.telemetry.addData("Sensor read error",debugReadError);
         odometry.addTelemetry(opMode.telemetry);
+    }
+
+    private void logDiagnostics(boolean force) {
+        if(diagnostics==null)return;
+        long tick=System.nanoTime();
+        if(previousDiagnosticLoopNs!=0)maxDiagnosticLoopMs=Math.max(maxDiagnosticLoopMs,(tick-previousDiagnosticLoopNs)/1e6);
+        previousDiagnosticLoopNs=tick;
+        String phase=closed?"STOP":opMode.isStarted()?"RUN":"INIT";
+        String state=phase+":"+routine.getState()+":"+shooter.isFeederPulseActive()+":"+shooter.getTargetRpm()
+                +":"+odometry.isValid()+":"+odometry.getStatus()+":"+lastError()+":"+debugReadError;
+        if(!force&&!diagnostics.due(state))return;
+        Pose destination=routine.destination();
+        Vision vision=debugSensors==null?null:debugSensors.vision;
+        StringBuilder tags=new StringBuilder();
+        if(vision!=null)for(Target tag:vision.targets){
+            if(tags.length()>0)tags.append(';');
+            tags.append(String.format(Locale.US,"%d:%.2f:%.2f:%.2f",tag.id,tag.tx,tag.ty,tag.heightInches));
+        }
+        String fields=String.format(Locale.US,
+                "schema=2 mode=auto phase=%s state=%s source=%s matchSec=%.3f robotRelative=%s "
+                +"poseValid=%s pinpoint=%s x=%.3f y=%.3f heading=%.3f multiplier=%.6f "
+                +"destinationX=%.3f destinationY=%.3f destinationHeading=%.3f "
+                +"driveForward=%.3f driveRight=%.3f driveCW=%.3f feedRequest=%.3f forceFeed=%s intakeRequest=%.3f flowerDeg=%.1f "
+                +"cameraConnected=%s cameraValid=%s frameAvailable=%s cameraAgeSec=%.3f pipeline=%d cameraTx=%.3f tags=%s "
+                +"ballCount=%d pollenCount=%d sensorAgeSec=%.3f maxLoopMs=%.1f lastError=\"%s\" sensorReadError=\"%s\" ",
+                phase,routine.getState(),Constants.SHOOTER_DISTANCE_ADJUSTMENT_ENABLED?"compiled":"fixed",clock.seconds(),robotRelative,
+                odometry.isValid(),odometry.getStatus(),odometry.getX(),odometry.getY(),odometry.getHeading(),debugOutputs.shooterPower,
+                destination==null?Double.NaN:destination.x,destination==null?Double.NaN:destination.y,
+                destination==null?Double.NaN:Math.toDegrees(destination.heading),
+                debugOutputs.forward,debugOutputs.strafeRight,debugOutputs.turnClockwise,debugOutputs.feederPower,
+                debugOutputs.forceFeed,debugOutputs.intakePower,flowerIntake.getAngle(),
+                debugSensors!=null&&debugSensors.cameraConnected,vision!=null&&vision.valid,vision!=null&&vision.frameAvailable,
+                vision==null?Double.NaN:clock.seconds()-vision.capturedAt,vision==null?-1:vision.pipeline,
+                vision==null?Double.NaN:vision.tx,tags.length()==0?"NONE":tags,
+                debugSensors==null?-1:debugSensors.ballCount,debugSensors==null?-1:debugSensors.pollenCount,
+                debugSensors==null?Double.NaN:clock.seconds()-debugSensors.sampledAt,maxDiagnosticLoopMs,lastError(),debugReadError)
+                +shooter.diagnosticFields()+" "+drive.diagnosticFields();
+        maxDiagnosticLoopMs=0;
+        diagnostics.record("ShooterDiag",fields);
+        com.qualcomm.robotcore.util.RobotLog.ii("ShooterDiag",fields);
     }
 
     private boolean shootingAlignmentActive(){
@@ -390,11 +431,12 @@ public final class AutoStateMachine implements AutoCloseable {
         int alliance=position==AutoStartPosition.RED_1||position==AutoStartPosition.RED_2?0:1;
         if(opMode.isStopRequested())return;
         clock.reset();
+        if(diagnostics!=null)diagnostics.record("RobotDiag","event=START");
         debugSensors=null;debugOutputs=new Outputs();debugReadError="";
         try {
             if(camera!=null)camera.reset();
             if(mirroredTags!=null)mirroredTags.reset();
-            routine.start(alliance,Constants.SHOOTER_RPM_MULTIPLIER);
+            routine.start(alliance,Constants.SHOOTER_AUTO_START_MULTIPLIER);
             // Bounded, stationary wait; included in the match's 26/30-second clock.
             while(opMode.opModeIsActive()&&clock.seconds()<2){
                 odometry.update();
@@ -438,6 +480,7 @@ public final class AutoStateMachine implements AutoCloseable {
         }catch(java.util.concurrent.CancellationException e){
             // STOP is a normal exit, not an autonomous fault.
         }catch(RuntimeException e){
+            if(diagnostics!=null)diagnostics.record("RobotDiag","event=EXCEPTION error="+e);
             com.qualcomm.robotcore.util.RobotLog.ee("BioBuzzAuto",e,"Autonomous hardware/controller fault");
             opMode.telemetry.addData("Autonomous stopped",e.getMessage());opMode.telemetry.update();
         }finally{close();}
@@ -445,6 +488,11 @@ public final class AutoStateMachine implements AutoCloseable {
     /** Also called when STOP is pressed during INIT before run() ever starts. */
     public void close(){
         if(closed)return;closed=true;
-        SafeShutdown.run(routine::stop,drive::stop,shooter::stop,intake::stop,flowerIntake::lift,()->{if(camera!=null)camera.close();});
+        try {
+            SafeShutdown.run(routine::stop,drive::stop,shooter::stop,intake::stop,flowerIntake::lift,()->{if(camera!=null)camera.close();});
+        } finally {
+            debugOutputs=new Outputs();
+            try { logDiagnostics(true); } finally { if(diagnostics!=null)diagnostics.close(); }
+        }
     }
 }

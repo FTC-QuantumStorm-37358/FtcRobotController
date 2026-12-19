@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.quantumstorm.DriveChain;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
  *
  * Start each match with the robot facing AWAY from the driver; INIT sets that as 0.
  */
+@Disabled
 @TeleOp(name = "Starter Bot Field-Centric", group = "Quantum Storm")
 public class FieldCentricTeleOp extends LinearOpMode {
 

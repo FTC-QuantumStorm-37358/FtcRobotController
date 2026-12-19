@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.quantumstorm.Constants;
 
-/** Software RPM feedback for the separate manual shooter test; the Hub supplies raw motor power. */
+/** Shared TeleOp/autonomous RPM feedback; the Hub supplies raw motor power. */
 public final class ShooterPidfControl {
     public enum Status { STOPPED, RUNNING, INVALID_TARGET, INVALID_RPM, INVALID_VOLTAGE, INVALID_OUTPUT }
 
@@ -17,6 +17,7 @@ public final class ShooterPidfControl {
     private Status status = Status.STOPPED;
     private double currentRpm = Double.NaN, targetRpm, batteryVolts = Double.NaN;
     private double rawPower, compensatedPower, appliedPower, integralPower;
+    private long sampledAtNs;
 
     public ShooterPidfControl(DcMotorEx motor, Iterable<VoltageSensor> voltageSensors) {
         this(motor, voltageSensors, new PIDFController(Constants.SHOOTER_PIDF_P,
@@ -34,7 +35,7 @@ public final class ShooterPidfControl {
         stop();
     }
 
-    /** Call once each active TeleOp loop. Returns false on a fault so the caller also stops feeding. */
+    /** Call once each active control loop. Returns false on a fault so the caller also stops feeding. */
     public boolean update(double multiplier) {
         if (!Double.isFinite(multiplier) || multiplier < 0 || multiplier > 1) {
             return fault(Status.INVALID_TARGET);
@@ -47,6 +48,7 @@ public final class ShooterPidfControl {
         currentRpm = motor.getVelocity(AngleUnit.DEGREES) / 6.0;
         if (!Double.isFinite(currentRpm)) return fault(Status.INVALID_RPM);
         batteryVolts = readBatteryVoltage();
+        sampledAtNs = System.nanoTime();
         if (!Double.isFinite(batteryVolts)) return fault(Status.INVALID_VOLTAGE);
 
         // FTCLib's default +/-1 accumulated-error bound is in RPM-seconds, not motor power.
@@ -102,4 +104,27 @@ public final class ShooterPidfControl {
     public double getAppliedPower() { return appliedPower; }
     /** I contribution in the last calculated command, before voltage compensation. */
     public double getIntegralPower() { return integralPower; }
+
+    /** Called by the 5 Hz logger, never by the PIDF loop. Stopped samples do not run PID or command motors. */
+    public String diagnosticFields() {
+        double rpm = currentRpm, volts = batteryVolts;
+        long sampled = sampledAtNs;
+        String readError = "NONE";
+        if (status != Status.RUNNING && !Thread.currentThread().isInterrupted()) {
+            try {
+                rpm = motor.getVelocity(AngleUnit.DEGREES) / 6.0;
+                volts = readBatteryVoltage();
+                sampled = System.nanoTime();
+            } catch (RuntimeException failure) {
+                rpm = volts = Double.NaN;
+                sampled = 0;
+                readError = failure.getClass().getSimpleName();
+            }
+        }
+        return String.format(java.util.Locale.US,
+                "targetRpm=%.1f actualRpm=%.1f rpmError=%.1f volts=%.3f rawPower=%.6f "
+                + "compensatedPower=%.6f appliedPower=%.6f integralPower=%.6f pidf=%s sensorAgeMs=%.1f sensorError=%s",
+                targetRpm, rpm, targetRpm-rpm, volts, rawPower, compensatedPower, appliedPower,
+                integralPower, status, sampled == 0 ? Double.NaN : (System.nanoTime()-sampled)/1e6, readError);
+    }
 }

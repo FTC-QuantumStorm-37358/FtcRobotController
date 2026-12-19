@@ -60,7 +60,7 @@ public class Constants {
     // SDK's generic GoBILDA 5202/3/4 profile instead describes the 99.5:1 gearbox.
     public final static double SHOOTER_ENCODER_TICKS_PER_REV = 28.0;
     public final static double SHOOTER_GEAR_RATIO = 1.0;
-    /** Fixed autonomous/TeleOp flywheel command: 48% of 6000 RPM = 2880 RPM. */
+    /** Legacy TeleOp initial setting before distance targeting; latest/auto use the reference below. */
     public final static double SHOOTER_RPM_MULTIPLIER = 0.48;
     public final static double SHOOTER_RPM_MULTIPLIER_INCREMENT = 0.01; // 60 RPM
     public final static double SHOOTER_RPM_MULTIPLIER_MIN = -1.0;
@@ -77,10 +77,6 @@ public class Constants {
     public final static double SHOOTER_READY_MIN_TOLERANCE_RPM = 50;
     public final static double SHOOTER_READY_SETTLE_SEC = 0.10;
     public final static double SHOOTER_READY_MAX_WAIT_SEC = 0.9;
-    // Autonomous-only correction added to the distance-table (or fallback) RPM target; TeleOp is unchanged.
-    // The Team One start-pose table value is about 2929 RPM. This offset
-    // commands about 2830 RPM there; tune in 30 RPM steps on the robot.
-    public final static double AUTO_SHOOTER_RPM_OFFSET = -50;
     // Autonomous launch detection: each feed pulse opens a 0.6 s window; a drop of 4% of target below the
     // RPM at pulse start counts one launch when the window closes. A feed batch then ends after
     // AUTO_BALLS_TO_SHOOT launches, or after 3 pulses in a row without one once a ball has fired.
@@ -98,12 +94,14 @@ public class Constants {
     // The last 6 inches of each leg stay at the usual 0.90; all other Garden trips are unchanged. Range (0, 1].
     public final static double AUTO_GARDEN_RETRY_TRANSIT_POWER = 0.8;
     // Team One normal parking: signed final-reverse adjustment in inches.
-    // Positive ends earlier; negative drives farther. -8 in is about 20 cm farther.
-    public final static double AUTO_PARK_STOP_EARLIER_IN = -8.0;
+    // Positive ends earlier; negative drives farther. Zero uses the nominal target.
+    public final static double AUTO_PARK_STOP_EARLIER_IN = -3.0;
 
-    // Separate New Shooter Power Control test entry: provisional FTCLib gains, output in motor-power units.
+    // Shared latest TeleOp/autonomous FTCLib gains, output in motor-power units.
     // kF multiplies target RPM; bounded integral removes the observed persistent speed shortfall.
-    public final static double SHOOTER_PIDF_TEST_DEFAULT_MULTIPLIER = 0.48;
+    public final static boolean SHOOTER_DISTANCE_ADJUSTMENT_ENABLED = false;
+    public final static double SHOOTER_AUTO_START_MULTIPLIER = 0.495; // Fixed default: 2970 RPM, plus manual TeleOp trim
+    public final static double SHOOTER_AUTO_TRIM_INCREMENT = 0.005; // 30 RPM per press
     public final static double SHOOTER_PIDF_P = 0.0001;
     public final static double SHOOTER_PIDF_I = 0.0002;
     public final static double SHOOTER_PIDF_D = 0.0;
@@ -337,9 +335,9 @@ public class Constants {
     /** Team 1 keeps feeding longer so all four preloads can clear before Garden travel. */
     public final static double AUTO_TEAM_ONE_FEED_TIME_SEC = 8;
     /** Final portion of the opening preload shot that may feed without waiting for readiness. */
-    public final static double AUTO_FORCE_FEED_LAST_SEC = 1.5;
+    public final static double AUTO_FORCE_FEED_LAST_SEC = 2;
     /** Longer final-feed reserve for Team 1's AprilTag-authorized retry shot. */
-    public final static double AUTO_TEAM_ONE_RETRY_FORCE_FEED_LAST_SEC = 2.5;
+    public final static double AUTO_TEAM_ONE_RETRY_FORCE_FEED_LAST_SEC = 3;
     /** Match Team 1's longer feed window so all four preloads can clear. */
     public final static double AUTO_TEAM_TWO_FEED_TIME_SEC = AUTO_TEAM_ONE_FEED_TIME_SEC;
     public final static double AUTO_AIM_TOLERANCE_DEG = 2.0;       // AprilTag tx within this = aligned
